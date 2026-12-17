@@ -54,7 +54,7 @@ jobs:
   prepare:
     if: github.event_name != 'workflow_dispatch' || github.event.inputs.reuse_run_id == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       chunks: ${{ steps.compute-chunks.outputs.chunks }}
 
@@ -106,9 +106,10 @@ jobs:
           fi
 
       - name: Generate daily story & storyboard (Gemini API)
-        timeout-minutes: 7
+        timeout-minutes: 15
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           CUSTOM_TOPIC: ${{ github.event.inputs.custom_topic }}
           FORCE_GENRE: ${{ github.event.inputs.genre }}
           FORCE_LOCATION: ${{ github.event.inputs.start_location }}

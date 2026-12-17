@@ -478,18 +478,23 @@ Return ONLY valid JSON matching this structure (no markdown fences):
       ];
 
   const maxAttemptsPerModel = 3;
+  const geminiDeadline = Date.now() + 360000; // 6 min budget for all Gemini models and attempts
   let lastErr = '';
 
   for (const model of modelsToTry) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
     for (let attempt = 0; attempt < maxAttemptsPerModel; attempt++) {
+      if (Date.now() >= geminiDeadline) {
+        lastErr = lastErr || 'Gemini timed out after 6 minutes';
+        break;
+      }
       console.log(`Calling Gemini model: ${model} (attempt ${attempt + 1}/${maxAttemptsPerModel})`);
       try {
         const res = await fetch(url, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          signal: AbortSignal.timeout(120000),
+          signal: AbortSignal.timeout(Math.max(1000, geminiDeadline - Date.now())),
           body: JSON.stringify({
             contents: [{parts: [{text: prompt}]}],
             generationConfig: {
@@ -550,7 +555,53 @@ Return ONLY valid JSON matching this structure (no markdown fences):
     }
   }
 
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (openRouterKey) {
+    console.warn(`${lastErr}. Falling back to OpenRouter`);
+    const models = process.env.OPENROUTER_MODEL?.trim()
+      ? [process.env.OPENROUTER_MODEL.trim()]
+      : ['z-ai/glm-5.3:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
+    const orDeadline = Date.now() + 360000; // 6 min budget for all OpenRouter models
+    for (const model of models) {
+      if (Date.now() >= orDeadline) {
+        lastErr = 'OpenRouter timed out after 6 minutes';
+        break;
+      }
+      try {
+        const raw = await callOpenRouter(openRouterKey, prompt, model, orDeadline);
+        return buildFilesFromGenerated(parseGeminiJson(raw), genre, startLocation);
+      } catch (err) {
+        lastErr = `OpenRouter error for ${model}: ${err?.message || err}`;
+        console.warn(lastErr);
+      }
+    }
+  }
+
   throw new Error(lastErr || 'Gemini API failed');
+}
+
+// shortcut: one attempt per OpenRouter model, no retries; add retries if 429s show up in logs
+async function callOpenRouter(apiKey, prompt, model, deadline) {
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`},
+    signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
+    body: JSON.stringify({
+      model,
+      messages: [{role: 'user', content: prompt}],
+      temperature: 0.95,
+      max_tokens: 8192,
+      response_format: {type: 'json_object'},
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`OpenRouter failed for ${model} (${res.status}): ${(await res.text()).slice(0, 400)}`);
+  }
+  const data = await res.json();
+  const text = data?.choices?.[0]?.message?.content;
+  if (!text) throw new Error(`OpenRouter returned empty response for ${model}`);
+  console.log(`Story generated with OpenRouter model: ${model}`);
+  return text;
 }
 
 function sanitizeCharacterDef(raw, fallbackId, fallbackName, defaultShades = false) {
