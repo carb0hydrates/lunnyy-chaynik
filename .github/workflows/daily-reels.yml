@@ -106,7 +106,7 @@ jobs:
           fi
 
       - name: Generate daily story & storyboard (Gemini API)
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CUSTOM_TOPIC: ${{ github.event.inputs.custom_topic }}
