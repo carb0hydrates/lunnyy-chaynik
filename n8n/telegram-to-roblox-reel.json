@@ -17,13 +17,7 @@
         -1100,
         120
       ],
-      "webhookId": "b8c9d0e1-1111-4222-8333-444455556666",
-      "credentials": {
-        "telegramApi": {
-          "id": "4h1d72aLAF6IW2IC",
-          "name": "Telegram account 2"
-        }
-      }
+      "webhookId": "b8c9d0e1-1111-4222-8333-444455556666"
     },
     {
       "parameters": {
@@ -195,13 +189,7 @@
       "position": [
         140,
         140
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "4h1d72aLAF6IW2IC",
-          "name": "Telegram account 2"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -220,13 +208,7 @@
       "position": [
         140,
         380
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "4h1d72aLAF6IW2IC",
-          "name": "Telegram account 2"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -332,13 +314,7 @@
       "position": [
         140,
         -140
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "4h1d72aLAF6IW2IC",
-          "name": "Telegram account 2"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -356,13 +332,7 @@
       "position": [
         -120,
         40
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "4h1d72aLAF6IW2IC",
-          "name": "Telegram account 2"
-        }
-      }
+      ]
     }
   ],
   "pinData": {},
