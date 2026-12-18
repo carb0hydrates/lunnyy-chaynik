@@ -106,42 +106,45 @@ const VALID_STORY_TONES = [
   'chaotic_school',
 ];
 
+// Speech pace measured from a rendered story: ~4.6 words per second with am_adam_helium.
+// Word targets = seconds x 4.6, with ~2 s of margin on the hard minimum so speech reaches the preset length.
+// Video length comes from the speech itself (no silence padding), so these numbers set how long the video runs.
 const VALID_DURATION_PRESETS = {
   standard_60s: {
     id: 'standard_60s',
     label: '60-72 seconds (minimum 60s)',
     minBeatsPrompt: 16,
     maxBeatsPrompt: 19,
-    minWordsPrompt: 240,
-    maxWordsPrompt: 290,
+    minWordsPrompt: 300,
+    maxWordsPrompt: 340,
     minBeatsHard: 11,
     maxBeatsHard: 22,
-    minWordsHard: 115,
-    maxWordsHard: 320,
+    minWordsHard: 285,
+    maxWordsHard: 420,
   },
   extended_75s: {
     id: 'extended_75s',
     label: '72-84 seconds',
     minBeatsPrompt: 18,
     maxBeatsPrompt: 21,
-    minWordsPrompt: 285,
-    maxWordsPrompt: 335,
+    minWordsPrompt: 375,
+    maxWordsPrompt: 415,
     minBeatsHard: 12,
     maxBeatsHard: 24,
-    minWordsHard: 130,
-    maxWordsHard: 360,
+    minWordsHard: 360,
+    maxWordsHard: 460,
   },
   max_88s: {
     id: 'max_88s',
     label: '80-88 seconds',
     minBeatsPrompt: 20,
     maxBeatsPrompt: 23,
-    minWordsPrompt: 320,
-    maxWordsPrompt: 370,
+    minWordsPrompt: 425,
+    maxWordsPrompt: 465,
     minBeatsHard: 14,
-    maxBeatsHard: 25,
-    minWordsHard: 150,
-    maxWordsHard: 390,
+    maxBeatsHard: 26,
+    minWordsHard: 410,
+    maxWordsHard: 500,
   },
 };
 
@@ -822,7 +825,7 @@ Return ONLY valid JSON matching this structure (no markdown fences):
       }
       try {
         const raw = await callOpenRouter(openRouterKey, prompt, model, orDeadline);
-        return buildFilesFromGenerated(parseGeminiJson(raw), genre, startLocation);
+        return buildFilesFromGenerated(parseGeminiJson(raw), genre, startLocation, options);
       } catch (err) {
         lastErr = `OpenRouter error for ${model}: ${err?.message || err}`;
         console.warn(lastErr);
@@ -918,7 +921,7 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
   }
 
   const durationConfig =
-    options.durationConfig || VALID_DURATION_PRESETS.medium_45s;
+    options.durationConfig || VALID_DURATION_PRESETS.standard_60s;
   const captionStyle = options.captionStyle || 'classic_pop';
   const timeOfDay = options.timeOfDay || 'auto';
   const voiceStyle = options.voiceStyle || 'am_adam_helium';
@@ -971,32 +974,16 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
   const validBeats = Array.isArray(gen.beats)
     ? gen.beats.filter((b) => b && typeof b === 'object')
     : [];
+  // Accept whatever Gemini returns. Video length is set by the speech (TTS), not by a word count.
   const rawBeats = validBeats.slice(0, durationConfig.maxBeatsHard);
-  if (rawBeats.length < durationConfig.minBeatsHard) {
-    throw new Error(
-      `Too few beats generated: ${rawBeats.length} (need >= ${durationConfig.minBeatsHard} for ${durationConfig.id})`,
-    );
+  if (rawBeats.length === 0) {
+    throw new Error(`No beats generated for ${durationConfig.id}`);
   }
 
-  let runningWords = 0;
-  const boundedBeats = [];
-  for (const b of rawBeats) {
-    const text = sanitizeText(b.text, 'Wait until you see what happened next.');
-    const wc = countWords(text);
-    if (
-      boundedBeats.length >= durationConfig.minBeatsHard &&
-      runningWords + wc > durationConfig.maxWordsHard
-    ) {
-      break;
-    }
-    boundedBeats.push({...b, _sanitizedText: text});
-    runningWords += wc;
-  }
-  if (runningWords < durationConfig.minWordsHard) {
-    throw new Error(
-      `Story too short (${runningWords} words; need >= ${durationConfig.minWordsHard} words for ${durationConfig.id})`,
-    );
-  }
+  const boundedBeats = rawBeats.map((b) => ({
+    ...b,
+    _sanitizedText: sanitizeText(b.text, 'Wait until you see what happened next.'),
+  }));
 
   const topSceneProps = sanitizeSceneProps(gen.sceneProps);
   const locationsUsed = new Set();

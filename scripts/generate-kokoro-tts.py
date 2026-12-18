@@ -230,6 +230,7 @@ def main():
     parser.add_argument("--base-speed", type=float, default=None)
     parser.add_argument("--pitch-factor", type=float, default=None)
     parser.add_argument("--no-bgm", action="store_true", help="Skip synthetic BGM so external song can be mixed in Remotion")
+    parser.add_argument("--min-seconds", type=float, default=60.0, help="Fail if the speech is shorter than this (no silence padding)")
     args = parser.parse_args()
 
     voice_style, preset = resolve_voice_style(args.voice_style)
@@ -323,12 +324,10 @@ def main():
 
     voice_segments.append(np.zeros(tail_samples, dtype=np.float32))
     voice_track = np.concatenate(voice_segments)
-    min_samples = int(round(60.0 * SR))
-    if len(voice_track) < min_samples:
-        pad_samples = min_samples - len(voice_track)
-        voice_track = np.concatenate([voice_track, np.zeros(pad_samples, dtype=np.float32)])
     total_samples = len(voice_track)
     total_sec = total_samples / SR
+    if total_sec < args.min_seconds:
+        print(f"WARNING: speech is {total_sec:.2f}s, below the {args.min_seconds:.0f}s target. Video length follows the speech.")
     duration_in_frames = int(math.ceil(total_sec * FPS))
 
     climax_bt = next((b for b in beat_timings if b["scene"] == "climax"), beat_timings[len(beat_timings) // 2])
