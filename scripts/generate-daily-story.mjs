@@ -463,6 +463,49 @@ async function loadHistory() {
   }
 }
 
+// Named presets kept for old values; any number of seconds (30-240) also works.
+const PRESET_SECONDS = {standard_60s: 60, long_60s: 60, extended_75s: 75, max_88s: 88};
+const AUTO_MIN_SECONDS = 63;
+const AUTO_MAX_SECONDS = 150;
+const DEFAULT_WORDS_PER_SECOND = 4.6;
+const WORDS_PER_BEAT = 20;
+
+function resolveTargetSeconds(raw) {
+  const value = (raw || 'auto').trim().toLowerCase();
+  if (PRESET_SECONDS[value]) return PRESET_SECONDS[value];
+  if (/^\d+$/.test(value)) {
+    const n = Number(value);
+    if (n >= 30 && n <= 240) return n;
+  }
+  return AUTO_MIN_SECONDS + Math.floor(Math.random() * (AUTO_MAX_SECONDS - AUTO_MIN_SECONDS + 1));
+}
+
+// Average of the last 10 measured pace values for this voice; default until there are measurements.
+function paceFor(history, voiceStyle) {
+  const measured = history
+    .filter((h) => h.voiceStyle === voiceStyle && Number.isFinite(h.wordsPerSecond))
+    .slice(-10)
+    .map((h) => h.wordsPerSecond);
+  if (measured.length === 0) return DEFAULT_WORDS_PER_SECOND;
+  return measured.reduce((a, b) => a + b, 0) / measured.length;
+}
+
+// Word and beat targets for a length in seconds: words = seconds x pace, beats = words / 20.
+function durationConfigFor(seconds, wordsPerSecond) {
+  const words = Math.round(seconds * wordsPerSecond);
+  const beats = Math.max(11, Math.round(words / WORDS_PER_BEAT));
+  return {
+    id: `${seconds}s`,
+    label: `about ${seconds} seconds`,
+    minBeatsPrompt: Math.max(3, Math.round(beats * 0.9)),
+    maxBeatsPrompt: Math.round(beats * 1.1),
+    minWordsPrompt: Math.round(words * 0.95),
+    maxWordsPrompt: Math.round(words * 1.05),
+    minBeatsHard: Math.max(3, Math.round(beats * 0.6)),
+    maxBeatsHard: Math.round(beats * 1.4) + 2,
+  };
+}
+
 async function saveHistory(history, entry) {
   const next = [...history, entry].slice(-20);
   await fs.writeFile(HISTORY_PATH, JSON.stringify(next, null, 2), 'utf8');
@@ -557,12 +600,9 @@ function resolveRuntimeOptions() {
     ? rawTone
     : pickRandom(VALID_STORY_TONES);
 
-  const rawDuration = (process.env.DURATION_PRESET || 'auto').trim().toLowerCase();
-  const normalizedDuration = rawDuration === 'long_60s' ? 'standard_60s' : rawDuration;
-  const durationKey = VALID_DURATION_PRESETS[normalizedDuration]
-    ? normalizedDuration
-    : 'standard_60s';
-  const durationConfig = VALID_DURATION_PRESETS[durationKey];
+  // DURATION_PRESET: a number of seconds (30-240), an old preset name, or auto (random 63-150 s).
+  const targetSeconds = resolveTargetSeconds(process.env.DURATION_PRESET);
+  const durationKey = `${targetSeconds}s`;
 
   const rawCaption = (process.env.CAPTION_STYLE || 'classic_pop').trim().toLowerCase();
   const normalizedCaption = rawCaption === 'neon_cyan' ? 'crimson_punch' : rawCaption;
@@ -597,7 +637,7 @@ function resolveRuntimeOptions() {
   return {
     storyTone,
     durationPreset: durationKey,
-    durationConfig,
+    targetSeconds,
     captionStyle,
     timeOfDay,
     voiceStyle,
@@ -679,7 +719,7 @@ STRICT RULES:
    - You may include "sceneProps" at the top level or per beat (1 to 3 props) from: ${VALID_MODULAR_PROPS.join(', ')}, placed on the sides/background (e.g. [-4.8, 0, -5.4] or [4.8, 0, -5.4]) with a hex "color".
    - If the story involves a counter, score, or timer above characters' heads, include optional per-beat "mcHeadNumber", "rivalHeadNumber", "allyHeadNumber" (short string/number <= 8 chars) and optional hex color.
 6. NO Unicode emojis anywhere. Clean English dialogue & narration only.
-7. DURATION & PACING (${durationConfig.label}): Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling roughly ${durationConfig.minWordsPrompt} to ${durationConfig.maxWordsPrompt} words across all beats!
+7. DURATION & PACING (${durationConfig.label}): Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling roughly ${durationConfig.minWordsPrompt} to ${durationConfig.maxWordsPrompt} words across all beats. Each beat must be 18 to 22 words of dialogue or narration (beat 1 is the exception: under 12 words). Short beats make the video too short.
 8. Build a crisp 5-part arc across 2 to 4 different locations: Hook -> Escalation -> Twist -> Confrontation -> Payoff (${endingStyle} ending).
 9. ${moodRule}
 10. Use ONLY these location IDs: ${availableLocations.join(', ')}.
@@ -749,7 +789,7 @@ Return ONLY valid JSON matching this structure (no markdown fences):
             contents: [{parts: [{text: prompt}]}],
             generationConfig: {
               temperature: 0.95,
-              maxOutputTokens: 8192,
+              maxOutputTokens: 16384,
               responseMimeType: 'application/json',
             },
           }),
@@ -1127,6 +1167,10 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
       presetsUsed,
       archetypesUsed: ['human'],
       title,
+      targetSeconds: options.targetSeconds,
+      voiceStyle,
+      wordCount: boundedBeats.reduce((n, b) => n + countWords(b._sanitizedText), 0),
+      // speechSeconds and wordsPerSecond are added by the TTS step after it renders the voice.
     },
   };
 }
@@ -1141,6 +1185,8 @@ async function main() {
   const history = await loadHistory();
   const options = resolveRuntimeOptions();
   options.chosenPresets = selectCharacterPresets(history, options.characterCount);
+  options.wordsPerSecond = paceFor(history, options.voiceStyle);
+  options.durationConfig = durationConfigFor(options.targetSeconds, options.wordsPerSecond);
   const {genre, startLocation} = selectGenreAndStart(history);
   const customTopic = process.env.CUSTOM_TOPIC?.trim();
   const topic = customTopic || pickRandom(genre.themes);
@@ -1173,7 +1219,7 @@ async function main() {
   await saveHistory(history, historyEntry);
 
   console.log(
-    `Generated "${ttsScript.title}" (${ttsScript.beats.length} beats, archetypes: ${historyEntry.archetypesUsed.join(', ')})`,
+    `Generated "${ttsScript.title}" (${ttsScript.beats.length} beats, ${ttsScript.beats.reduce((n, b) => n + countWords(b.text), 0)} words, archetypes: ${historyEntry.archetypesUsed.join(', ')})`,
   );
 }
 

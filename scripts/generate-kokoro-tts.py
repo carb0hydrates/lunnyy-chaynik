@@ -220,6 +220,26 @@ def generate_bgm(total_samples: int, climax_sample: int, finale_sample: int) -> 
     return out
 
 
+def record_pace(title, word_count, speech_sec, voice_style):
+    """Write words, speech length and pace into the matching entry in stories/history.json."""
+    if not title or word_count <= 0 or speech_sec <= 0:
+        return
+    history_path = Path(__file__).resolve().parent.parent / "stories" / "history.json"
+    if not history_path.is_file():
+        return
+    history = json.loads(history_path.read_text(encoding="utf-8"))
+    for entry in reversed(history):
+        if entry.get("title") == title:
+            entry.update({
+                "voiceStyle": voice_style,
+                "wordCount": word_count,
+                "speechSeconds": round(speech_sec, 2),
+                "wordsPerSecond": round(word_count / speech_sec, 3),
+            })
+            break
+    history_path.write_text(json.dumps(history, indent=2), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate Roblox Short Kokoro TTS (am_adam helium) + SFX + Cues")
     parser.add_argument("--script", type=str, default=None, help="Path to JSON file containing {beats: [{id, scene, text, sfx?, pitchBoost?}]}")
@@ -239,6 +259,7 @@ def main():
     pitch_factor = args.pitch_factor if args.pitch_factor is not None else preset["pitch_factor"]
 
     beats = DEFAULT_BEATS
+    raw_cfg = None
     if args.script:
         raw_cfg = json.loads(Path(args.script).read_text(encoding="utf-8"))
         beats = raw_cfg["beats"] if isinstance(raw_cfg, dict) else raw_cfg
@@ -328,6 +349,10 @@ def main():
     total_sec = total_samples / SR
     if total_sec < args.min_seconds:
         print(f"WARNING: speech is {total_sec:.2f}s, below the {args.min_seconds:.0f}s target. Video length follows the speech.")
+    # Measure this voice's pace: words per second of speech (the 0.8 s tail is not speech).
+    speech_sec = total_sec - tail_samples / SR
+    word_count = sum(len(str(b.get("text", "")).split()) for b in beats)
+    record_pace(raw_cfg.get("title", "") if isinstance(raw_cfg, dict) else "", word_count, speech_sec, args.voice_style)
     duration_in_frames = int(math.ceil(total_sec * FPS))
 
     climax_bt = next((b for b in beat_timings if b["scene"] == "climax"), beat_timings[len(beat_timings) // 2])

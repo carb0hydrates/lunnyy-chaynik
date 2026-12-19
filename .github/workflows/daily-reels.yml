@@ -24,7 +24,7 @@ on:
         required: false
         default: 'auto'
       duration_preset:
-        description: 'Target video duration preset (auto, standard_60s, extended_75s, max_88s — minimum 60s)'
+        description: 'Video length: a number of seconds (30-240, e.g. 120), or auto (random 63-150 s). Old names standard_60s, extended_75s, max_88s still work.'
         type: string
         required: false
         default: 'auto'
