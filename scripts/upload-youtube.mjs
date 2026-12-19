@@ -5,6 +5,11 @@ import {fileURLToPath} from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
+// Tells the workflow a real upload happened; history only counts uploaded videos.
+async function markUploaded() {
+  if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'uploaded=true\n');
+}
+
 async function loadEnvLocal() {
   const envPath = path.join(ROOT, '.env.local');
   let raw;
@@ -196,6 +201,7 @@ async function main() {
     throw new Error(`YouTube upload succeeded but response did not include video id: ${JSON.stringify(result)}`);
   }
   console.log(`Uploaded YouTube Short: https://youtube.com/shorts/${result.id} (${privacyStatus})`);
+  await markUploaded();
 }
 
 main().catch((err) => {

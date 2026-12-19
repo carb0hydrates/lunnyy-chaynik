@@ -5,6 +5,11 @@ import {fileURLToPath} from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
+// Tells the workflow a real upload happened; history only counts uploaded videos.
+async function markUploaded() {
+  if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'uploaded=true\n');
+}
+
 const GRAPH_FB_BASE = 'https://graph.facebook.com/v21.0';
 const GRAPH_IG_BASE = 'https://graph.instagram.com/v21.0';
 
@@ -120,6 +125,7 @@ async function main() {
     }
     if (lastStatus === 'PUBLISHED') {
       console.log(`IG container ${creationId} is already PUBLISHED.`);
+      await markUploaded();
       return;
     }
     if (lastStatus === 'ERROR' || lastStatus === 'EXPIRED') {
@@ -165,6 +171,7 @@ async function main() {
     throw new Error(`IG publish succeeded but response missing id: ${JSON.stringify(pubData)}`);
   }
   console.log(`Published Instagram Reel! Media ID: ${pubData.id}`);
+  await markUploaded();
 }
 
 main().catch((err) => {
