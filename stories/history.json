@@ -41,5 +41,26 @@
       "human"
     ],
     "title": "Villain Froze The Vault But Forgot The Core"
+  },
+  {
+    "timestamp": "2026-12-19T17:12:16.849Z",
+    "genre": "luxury_flex",
+    "startLocation": "VIPLounge_EveningRush",
+    "locationsUsed": [
+      "VIPLounge_EveningRush"
+    ],
+    "presetsUsed": [
+      "Drama_Star_Zoe",
+      "Startup_Dev_Aiden"
+    ],
+    "archetypesUsed": [
+      "human"
+    ],
+    "title": "He Mocked My Watch Then Got Evicted",
+    "targetSeconds": 90,
+    "voiceStyle": "am_adam_helium",
+    "wordCount": 281,
+    "speechSeconds": 67.16,
+    "wordsPerSecond": 4.184
   }
 ]
