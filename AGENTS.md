@@ -1,6 +1,6 @@
 # Roblox Remotion Factory (`roblox-remotion`)
 
-This repository is a modular **9:16 (`1080x1920 @ 30fps`, `30–60s`) 3D Roblox Storytelling Shorts Factory** built with Remotion, Three.js (`@remotion/three`), bevelled/rounded rigged Roblox Toolbox assets, procedural PBR materials, 360° painted cloud skyboxes with ACES Filmic lighting, and local Kokoro TTS (`am_adam` helium voice).
+This repository is a modular **9:16 (`1080x1920 @ 30fps`, length follows the voiceover, see the length rules in `.agents/skills/roblox-short-factory/SKILL.md` section 1) 3D Roblox Storytelling Shorts Factory** built with Remotion, Three.js (`@remotion/three`), bevelled/rounded rigged Roblox Toolbox assets, procedural PBR materials, 360° painted cloud skyboxes with ACES Filmic lighting, and local Kokoro TTS (`am_adam` helium voice).
 
 ## Agent Instructions
 - Whenever asked to create, edit, or render a Roblox Short video, **always load and follow the project-local skill**:

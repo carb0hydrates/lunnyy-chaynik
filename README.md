@@ -1,6 +1,6 @@
 # Roblox Remotion — Конвейер 3D Roblox Shorts (`9:16`)
 
-Готовый конструктор для сборки и рендера вертикальных **3D Roblox Shorts (`1080×1920`, `30 fps`, `45–60 сек`)** в **Remotion + Three.js** с озвучкой **Kokoro TTS (`am_adam` — гелиевый ускоренный голос)**, панорамными облачными скайбоксами (день / ночь / закат) и шумовыми PBR-материалами.
+Готовый конструктор для сборки и рендера вертикальных **3D Roblox Shorts (`1080×1920`, `30 fps`, длина по озвучке: `auto` 63–150 сек или 30–240 сек, правила в [`SKILL.md`](.agents/skills/roblox-short-factory/SKILL.md) раздел 1)** в **Remotion + Three.js** с озвучкой **Kokoro TTS (`am_adam` — гелиевый ускоренный голос)**, панорамными облачными скайбоксами (день / ночь / закат) и шумовыми PBR-материалами.
 
 ---
 
@@ -10,7 +10,7 @@
 > *"Сделай Short: In this town, каждому при рождении выдают 100 шагов в день — если шаги кончатся, ты замерзаешь до рассвета. Добавь локацию ночной спальни и школьного коридора."*
 
 Агент сам:
-1. Напишет сценарий в `stories/<slug>.json` (16–20 фраз, 45–60 сек).
+1. Напишет сценарий в `stories/<slug>.json` (число фраз и длина по правилам из `SKILL.md` раздел 1).
 2. Озвучит его голосом **`am_adam` (гелиевый + ускоренный)** через `scripts/generate-kokoro-tts.py` → `public/soundtrack.wav` + `public/kokoro-cues.json`.
 3. Соберёт персонажей как конструктор через `<RobloxSeedCharacter />` (тело + причёска + эмоция + поза).
 4. Использует `RobloxTown` или создаст новую 3D-локацию в `src/locations/` с `<RobloxSkybox />` и `<NoiseMaterial />`.
@@ -54,14 +54,14 @@ python scripts/generate-kokoro-tts.py --script stories/smile-law.json --pitch-fa
 
 ---
 
-## Что нового (GitHub Actions, ИИ-модели, 18 локаций и счётчики)
+## Что нового (GitHub Actions, ИИ-модели, 126 сцен и счётчики)
 
-- **Анти-повтор и ротация жанров в GitHub Actions**: [`scripts/generate-daily-story.mjs`](scripts/generate-daily-story.mjs) ведёт историю в [`stories/history.json`](stories/history.json) и чередует 6 жанров (`scp_containment`, `celestial_war`, `cyber_sci_fi`, `abyss_fantasy`, `superhero_clash`, `teen_outsmart`), чтобы подряд идущие ролики не повторяли жанр, стартовую локацию и актёров. В [`.github/workflows/daily-reels.yml`](.github/workflows/daily-reels.yml) добавлены ручные параметры запуска (`genre`, `start_location`, `force_nonhuman`) и авто-коммит `stories/history.json` (`[skip ci]`), который также не даёт GitHub отключать `cron` за неактивность.
+- **Анти-повтор и ротация жанров в GitHub Actions**: [`scripts/generate-daily-story.mjs`](scripts/generate-daily-story.mjs) ведёт историю в [`stories/history.json`](stories/history.json) и чередует 7 жанров (`teen_outsmart`, `workplace_drama`, `mystery_thriller`, `luxury_flex`, `school_drama`, `action_heist`, `comedy_chaos`; актуальный список — `GENRE_CATALOG` в `scripts/generate-daily-story.mjs`), чтобы подряд идущие ролики не повторяли жанр, стартовую локацию и актёров. В [`.github/workflows/daily-reels.yml`](.github/workflows/daily-reels.yml) добавлены ручные параметры запуска (`genre`, `start_location`, `force_nonhuman`) и авто-коммит `stories/history.json` (`[skip ci]`), который также не даёт GitHub отключать `cron` за неактивность.
 - **ИИ-конструктор персонажей и скруглённые руки-сквирклы**:
   - В [`RobloxSeedCharacter.tsx`](src/components/RobloxSeedCharacter.tsx) добавлены мягкие руки-сквирклы (`RoundedBoxGeometry`), вариации роста людей (`heightScale`), поддержка 26 шляп (`hatPath`) и уникальных сидов массовки (`bgSeedBase`) для каждого ролика.
   - В [`CustomCharacterRig.tsx`](src/components/CustomCharacterRig.tsx) добавлены архетипы `scp_anomaly` и `cyborg` (в дополнение к `angel`, `demon`, `robot`, `shadow_entity`, `beast`, `superhero`), а Gemini может задавать собственный `customAnatomy` (крылья, нимб, рога, когти, несколько глаз, щупальца, плащ, кольцо ауры, ошейник сдерживания и пропорции).
-- **18 3D-локаций, модульные пропы и числа над головой**:
-  - В [`DynamicStoryShort.tsx`](src/scenes/DynamicStoryShort.tsx) и [`scripts/location-presets.mjs`](scripts/location-presets.mjs) подключены все **18 локаций**, включая 3 новые: `SCPContainmentLab`, `CyberNeonArena` и `ShadowForest`.
+- **14 базовых локаций (126 ID сцен), модульные пропы и числа над головой**:
+  - В [`DynamicStoryShort.tsx`](src/scenes/DynamicStoryShort.tsx) и [`scripts/location-presets.mjs`](scripts/location-presets.mjs) подключены все **14 базовых локаций / 126 ID сцен** (`BASE_LOCATION_IDS`, `LOCATION_IDS`), включая 3 новые: `SCPContainmentLab`, `CyberNeonArena` и `ShadowForest`.
   - Добавлены [`ModularSceneProps.tsx`](src/components/ModularSceneProps.tsx) (порталы, капсулы сдерживания, монолиты, лазерные сетки, алтари) и [`FloatingHeadNumber.tsx`](src/components/FloatingHeadNumber.tsx) (парящие 3D-числа/счётчики над головой персонажа, например оставшаяся ложь).
 
 ---
@@ -75,7 +75,7 @@ roblox-remotion/
 ├── AGENTS.md                                      # Инструкция для ИИ-агентов в корне проекта
 ├── scripts/
 │   ├── generate-daily-story.mjs                   # ИИ-генератор сценариев, моделей, пропов и истории
-│   ├── location-presets.mjs                       # Пресеты камер и слотов для 18 3D-локаций
+│   ├── location-presets.mjs                       # Пресеты камер и слотов: 14 базовых локаций, 126 ID сцен
 │   └── generate-kokoro-tts.py                     # Генератор озвучки (am_adam helium), BGM, SFX и таймингов
 ├── stories/
 │   ├── history.json                               # История выпусков для защиты от повторов
@@ -103,9 +103,9 @@ roblox-remotion/
     │   ├── RuleProps.tsx                          # 3D-бейджи, сканер, таблички и сюжетные пропы
     │   └── ShortsHUD.tsx                          # Чистые 9:16 пословные субтитры
     ├── scene/RobloxTown.tsx                       # 3D-город (Мэрия, Больница, Полиция, Школа, дома, деревья, фонари)
-    ├── locations/                                 # 17+ кастомных 3D-локаций (вкл. SCPContainmentLab, CyberNeonArena, ShadowForest)
+    ├── locations/                                 # 20 кастомных 3D-локаций (вкл. SCPContainmentLab, CyberNeonArena, ShadowForest)
     └── scenes/
-        ├── DynamicStoryShort.tsx                  # Динамическая сцена для GitHub Actions (18 локаций + ИИ-модели)
+        ├── DynamicStoryShort.tsx                  # Динамическая сцена для GitHub Actions (14 базовых локаций / 126 сцен + ИИ-модели)
         ├── SmileLawShort.tsx                      # Готовый 59-сек Short "The Smile Law"
         └── RobloxShowcase.tsx                     # Демо-сцена с переключением дня/ночи и сидов
 ```

@@ -1,7 +1,7 @@
 ---
 name: roblox-short-factory
 description: >-
-  Project-local autonomous factory for assembling viral 9:16 (1080x1920, 30fps, 30-60s)
+  Project-local autonomous factory for assembling viral 9:16 (1080x1920, 30fps, length follows the voiceover: 63-150s auto or 30-240s set, see section 1)
   3D Roblox storytelling Shorts for ages 13-18 inside this repository like LEGO blocks
   using Remotion, Three.js, rigged UV-baked R6 seed characters, direct 0-second hooks,
   confident/clever main characters, 3-6 background characters + rich 3D props, painted
@@ -53,15 +53,15 @@ Follow EVERY one of these rules on every single Short without exception:
 
 ---
 
-## 1. Core Format & Story Blueprint (30–60s, 9:16, 30 fps, Ages 13–18)
+## 1. Core Format & Story Blueprint (63–150s auto or 30–240s set, 9:16, 30 fps, Ages 13–18)
 
-- **Canvas**: `1080x1920` (9:16 vertical), `30 fps`, **`30–60 seconds`** (`900–1800` frames; ideal sweet spot `40–55s`).
-- **Script structure** (12–18 punchy English beats saved in `stories/<slug>.json`, ~2.8–4.0s per beat so each beat maps cleanly to 1 hard-cut shot!):
-  1. **Direct 0-Second Hook (0–4s, Beat 1 — MUST BE `< 12` WORDS)**: Drop straight into immediate conflict, action, or a cheeky PG-13 `'naughty-lite'` clickbait hook aimed at ages 13–18 (100% Instagram-safe). **NEVER** open with slow exposition (`"In this town, ..."` / `"In this world, ..."` / `"It started like a normal Monday..."`).
+- **Canvas**: `1080x1920` (9:16 vertical), `30 fps`, **length follows the voiceover, never padded**: `auto` picks a random `63–150s`; a typed length is `30–240s` (`duration_preset` input of `.github/workflows/daily-reels.yml`, resolved by `resolveTargetSeconds()` in `scripts/generate-daily-story.mjs`). This is the single place that states the length rules; `AGENTS.md` and `README.md` point here. Words = seconds × measured words per second (default `4.6`, saved per voice in `stories/history.json`).
+- **Script structure** (punchy English beats saved in `stories/<slug>.json`; beats = words ÷ 20, each beat `18–22` words, about `3.5–5s` spoken, so each beat maps cleanly to 1 hard-cut shot; a 63s story has about 14 beats, a 150s story about 34):
+  1. **Direct 0-Second Hook (first ~4s, Beat 1 — MUST BE `< 12` WORDS)**: Drop straight into immediate conflict, action, or a cheeky PG-13 `'naughty-lite'` clickbait hook aimed at ages 13–18 (100% Instagram-safe). **NEVER** open with slow exposition (`"In this town, ..."` / `"In this world, ..."` / `"It started like a normal Monday..."`).
      - *Good hook examples (< 12 words)*: `"She read my midnight text and kicked my door open."` / `"The bully deleted my project—until I leaked his browser history."` / `"Principal banned phones, so I hacked his smartboard instead."`
-  2. **Escalation & World Friction (4–17s, 3–4 beats)**: Raise the conflict immediately in populated locations (school hallway, classroom, street, bedroom, bakery, vault) filled with 3–6 seeded peers/bystanders and physical 3D props. Keep the MC cool-headed, unbothered, or plotting a clever counterplay.
-  3. **Confrontation & Turning Point (17–30s, 3–4 beats)**: Bully, rival, or strict authority tries to trap/humiliate the MC — include crisp back-and-forth dialogue with active-speaker framing as the MC calmly springs their setup (`smug`, `crossedArms`, `calmSmile`).
-  4. **Dominant Reversal & Twist Finale (30–50s, 4–6 beats)**: Deliver an unexpected visual reversal/twist (ideally revealing a hidden room/prop or public receipt!) where the MC dominates/outsmarts the rival or authority (`yeah`, `smug`), ending on a punchy comedic or satisfying mic-drop.
+  2. **Escalation & World Friction (about the next 20% of the story)**: Raise the conflict immediately in populated locations (school hallway, classroom, street, bedroom, bakery, vault) filled with 3–6 seeded peers/bystanders and physical 3D props. Keep the MC cool-headed, unbothered, or plotting a clever counterplay.
+  3. **Confrontation & Turning Point (about the next 25%)**: Bully, rival, or strict authority tries to trap/humiliate the MC — include crisp back-and-forth dialogue with active-speaker framing as the MC calmly springs their setup (`smug`, `crossedArms`, `calmSmile`).
+  4. **Dominant Reversal & Twist Finale (the final ~50%)**: Deliver an unexpected visual reversal/twist (ideally revealing a hidden room/prop or public receipt!) where the MC dominates/outsmarts the rival or authority (`yeah`, `smug`), ending on a punchy comedic or satisfying mic-drop.
 
 Example `stories/<slug>.json`:
 ```json
@@ -92,8 +92,8 @@ Run (use story-specific output files when building multiple Shorts so previous S
 python scripts/generate-kokoro-tts.py --script stories/<slug>.json --out-wav public/audio/<slug>.wav --out-json src/data/<slug>-cues.json
 ```
 Always inspect the generated cues JSON afterwards to verify:
-- `durationInSeconds` is between **30s and 60s** (add or trim 1–2 beats if outside range).
-- Every beat duration is ~**2.5–4.5s** (split any beat > 5.0s into two camera shots!).
+- `durationInSeconds` matches the requested length (`63–150s` for auto, or the typed `30–240s`), within about ±10%. If it is off, fix the word count per beat (`18–22`), not by padding silence.
+- Every beat duration is ~**3.5–5s** (split any beat > 5.5s into two camera shots!).
 - Use exact `beatTimings[i].startFrame` / `endFrame` for hard shot cuts and active-speaker framing.
 
 ---
@@ -274,4 +274,4 @@ If any check fails, fix it before rendering.
    ```powershell
    npx.cmd remotion render src/index.ts <CompositionId> out/<short-slug>.mp4 --gl=angle --concurrency=4
    ```
-4. Verify output with `ffprobe` (`1080x1920`, `30/1` fps, audio stream present, duration `30–60s`) and report clickable file links to the user.
+4. Verify output with `ffprobe` (`1080x1920`, `30/1` fps, audio stream present, duration equal to `durationInSeconds` in the cues JSON) and report clickable file links to the user.
