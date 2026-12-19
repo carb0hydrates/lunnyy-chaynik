@@ -310,6 +310,29 @@ jobs:
           path: out/dynamic-story.mp4
           retention-days: 7
 
+      - name: Send rendered video to Telegram
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          N8N_WEBHOOK_SECRET: ${{ secrets.N8N_WEBHOOK_SECRET }}
+        run: |
+          if [ -z "$N8N_WEBHOOK_SECRET" ]; then
+            echo "N8N_WEBHOOK_SECRET not set — skipping Telegram video delivery."
+            exit 0
+          fi
+          VIDEO_FILE="out/dynamic-story.mp4"
+          SIZE=$(stat -c%s "$VIDEO_FILE")
+          if [ "$SIZE" -gt 50331648 ]; then
+            echo "MP4 is ${SIZE} bytes (>48MB) — encoding compact Telegram copy..."
+            ffmpeg -y -i "$VIDEO_FILE" -vf "scale=720:-2" -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 128k /tmp/tg-video.mp4
+            VIDEO_FILE="/tmp/tg-video.mp4"
+          fi
+          curl -fsS --max-time 180 -X POST "https://droidspace.tailcc7ade.ts.net/webhook/reel-done" \
+            -H "x-reel-secret: ${N8N_WEBHOOK_SECRET}" \
+            -F "video=@${VIDEO_FILE};type=video/mp4" \
+            -F "caption=🎬 <b>Reel Ready!</b> (Run #${{ github.run_number }})
+          https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
       - name: Restore story metadata for upload scripts
         if: github.event.inputs.skip_upload != 'true'
         run: |
