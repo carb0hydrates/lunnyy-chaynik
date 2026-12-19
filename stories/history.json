@@ -41,5 +41,20 @@
       "human"
     ],
     "title": "Villain Froze The Vault But Forgot The Core"
+  },
+  {
+    "timestamp": "2026-12-19T15:18:01.578Z",
+    "genre": "cyber_sci_fi",
+    "startLocation": "VIPLounge",
+    "locationsUsed": [
+      "VIPLounge",
+      "CyberNeonArena"
+    ],
+    "archetypesUsed": [
+      "cyborg",
+      "robot",
+      "human"
+    ],
+    "title": "When A Rogue War-Bot Hacks The Wrong Arena Champion"
   }
 ]
