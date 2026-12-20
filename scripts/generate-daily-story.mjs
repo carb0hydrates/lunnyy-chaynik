@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {LOCATION_PRESETS, LOCATION_IDS, BASE_LOCATION_IDS} from './location-presets.mjs';
+import {LOCATION_PRESETS, LOCATION_IDS, BASE_LOCATION_IDS, CINEMATIC_CAMERA_KEYS, computeWalkEndpoints} from './location-presets.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -418,18 +418,37 @@ function sanitizeHex(v, fallback) {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : fallback;
 }
 
-function sanitizeSceneProps(rawProps) {
+const VALID_GRADES = ['warm', 'warm_amber', 'cold_night', 'alarm_red', 'sepia', 'bw_memory', 'teal', 'neutral'];
+const VALID_INSERT_TYPES = ['phone_chat', 'newspaper', 'note', 'clock', 'sign', 'polaroid'];
+const VALID_MOVES = ['enterLeft', 'enterRight', 'approachCenter', 'stepBack', 'pace', 'none'];
+
+function sanitizeSceneProps(rawProps, allowMidground = false) {
   if (!Array.isArray(rawProps)) return [];
   return rawProps
     .filter((p) => p && typeof p === 'object' && VALID_MODULAR_PROPS.includes(p.type))
     .slice(0, 3)
     .map((p, idx) => {
-      const defaultPos = idx === 0 ? [-4.8, 0, -5.4] : idx === 1 ? [4.8, 0, -5.4] : [0, 0, -7.2];
+      const defaultPos = allowMidground
+        ? idx === 0
+          ? [-2.8, 0, -3.6]
+          : idx === 1
+            ? [2.8, 0, -3.6]
+            : [0, 0, -4.8]
+        : idx === 0
+          ? [-4.8, 0, -5.4]
+          : idx === 1
+            ? [4.8, 0, -5.4]
+            : [0, 0, -7.2];
       const rawPos = Array.isArray(p.position) && p.position.length === 3 ? p.position : defaultPos;
       let px = clampNum(rawPos[0], -7.5, 7.5, defaultPos[0]);
       const py = clampNum(rawPos[1], 0, 2.5, 0);
       let pz = clampNum(rawPos[2], -8.5, 3.0, defaultPos[2]);
-      if (Math.abs(px) < 2.4 && pz > -4.2) {
+      if (allowMidground) {
+        if (Math.abs(px) < 1.8 && pz > -2.6) {
+          px = px < 0 ? -2.6 : 2.6;
+          pz = -3.4;
+        }
+      } else if (Math.abs(px) < 2.4 && pz > -4.2) {
         px = px < 0 ? -4.5 : 4.5;
         pz = -5.2;
       }
@@ -440,6 +459,50 @@ function sanitizeSceneProps(rawProps) {
         color: sanitizeHex(p.color, '#38bdf8'),
       };
     });
+}
+
+function sanitizeInsertCard(raw) {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const type = typeof raw.type === 'string' && VALID_INSERT_TYPES.includes(raw.type) ? raw.type : null;
+  if (!type) return undefined;
+  const title = sanitizeText(raw.title, '').slice(0, 40);
+  const body = sanitizeText(raw.body, '').slice(0, 90);
+  if (!title && !body) return undefined;
+  return {
+    type,
+    title: title || type.toUpperCase(),
+    body: body || title,
+    accentColor: sanitizeHex(raw.accentColor, '#facc15'),
+  };
+}
+
+function sanitizeLighting(rawBeat, palette, sfx) {
+  const grade =
+    typeof rawBeat?.grade === 'string' && VALID_GRADES.includes(rawBeat.grade)
+      ? rawBeat.grade
+      : rawBeat?.mood === 'night'
+        ? 'cold_night'
+        : rawBeat?.mood === 'alert'
+          ? 'alarm_red'
+          : rawBeat?.mood === 'sunset'
+            ? 'warm_amber'
+            : 'warm';
+  const defaultRim =
+    grade === 'alarm_red'
+      ? '#ef4444'
+      : grade === 'cold_night'
+        ? palette?.rivalColor || '#38bdf8'
+        : palette?.heroColor || '#fde68a';
+  const rimColor = sanitizeHex(rawBeat?.rimColor, defaultRim);
+  const flash =
+    typeof rawBeat?.flash === 'boolean'
+      ? rawBeat.flash
+      : ['boom', 'alarm', 'siren_full'].includes(sfx);
+  const speedLines =
+    typeof rawBeat?.speedLines === 'boolean'
+      ? rawBeat.speedLines
+      : rawBeat?.scene === 'twist' || rawBeat?.mcPose === 'run';
+  return {grade, rimColor, flash, speedLines};
 }
 
 function repairJsonText(text) {
@@ -736,7 +799,180 @@ function resolveRuntimeOptions() {
   };
 }
 
+function buildInThisTownPrompt({
+  topicHint,
+  genre,
+  startLocation,
+  storyTone,
+  endingStyle,
+  durationConfig,
+  charIdsDesc,
+  castPresetHint,
+  recentSummary,
+  availableLocations,
+  moodRule,
+  timeOfDay,
+  forceLocation,
+}) {
+  const startLocRule = forceLocation
+    ? `Start Beat 1 in "${startLocation}".`
+    : `Pick Beat 1's "location" from the allowed list to MATCH the story premise (never pick MayorsVault for a school or town street premise; default to a RobloxTown or SchoolExterior variant if unsure).`;
+
+  return `You are an elite viral 9:16 Roblox Shorts director replicating the signature "Gneef" storytelling style.
+Genre: ${genre.label} (${genre.id}) | Story tone: ${storyTone} | Ending style: ${endingStyle}
+Story premise: ${topicHint}
+STRICT HUMAN-ONLY R6 CAST: Every character MUST be human (archetype: "human"). Never include robots, demons, angels, monsters, SCP anomalies, or non-human anatomy.
+${castPresetHint}
+
+DO NOT REPEAT THESE RECENT VIDEOS (make the plot, characters, locations, and visual vibe completely different):
+${recentSummary || '(none yet)'}
+
+1. STORY STRUCTURE & PACING (${durationConfig.label}):
+   - Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling roughly ${durationConfig.minWordsPrompt} to ${durationConfig.maxWordsPrompt} words across all beats (~18 to 22 words per beat; Beat 1 is ${genre.beat1Max || 16} words or fewer; final beat is 25 words or fewer). Short beats make the video too short.
+   - ${genre.hookRule}
+   - ${genre.mcRule}
+   - ${genre.arcRule}
+   - Simple, punchy spoken English teens say out loud. NO Unicode emojis anywhere.
+
+2. VISUAL IDENTITY & COLOR PALETTE (1-OF-1 STORY LOOK):
+   - Define a "storyPalette": {"heroColor": "#hex", "rivalColor": "#hex", "worldAccent": "#hex"} and reuse those colors across trims, rim lights, props, and insert cards.
+   - Define ${charIdsDesc}. Each character MUST have "archetype": "human", distinct "outfit" (${VALID_OUTFITS.join(', ')}), "hair" (${VALID_HAIRS.join(', ')}), optional "hatPath" (${VALID_HATS.slice(0, 14).join(', ')}), and "heightScale" (0.92 to 1.08). The hero ("mc") keeps ONE outfit all video.
+   - ${startLocRule} Use 2 to 4 fitting locations across the story, returning to Beat 1's landmark in the Finale.
+   - Use ONLY these location IDs: ${availableLocations.join(', ')}.
+
+3. CAMERA DIRECTION & FAST CUT RHYTHM (NO STATIC MUGSHOTS):
+   - NEVER use the same cameraPreset twice in a row.
+   - Every beat MUST set BOTH "cameraPreset" AND a mid-beat cut "cutToCamera" (triggers at ~55% of the beat for a reaction or angle change) from: ${CINEMATIC_CAMERA_KEYS.join(', ')}.
+   - Hook (Beat 1): "establishingWide" -> "closeUpCenter".
+   - Dialogue: "overShoulderLeft"/"overShoulderRight" -> "closeUpLeft"/"closeUpRight"/"closeUpCenter" reaction.
+   - Authority/Threat: "lowAngleHero". Climax/Twist: "closeUpCenter" -> "dutchTension" with "shake": true.
+
+4. CHARACTER ACTIONS, LOCOMOTION & MID-BEAT ACTING:
+   - Use ONLY these character slots: "center", "left", "right", "back". Each actor in a beat MUST have a DIFFERENT slot.
+   - Characters must ACT and MOVE, not stand frozen. For any beat where a character enters, approaches, flees, or paces, set "<role>Move" ("mcMove", "rivalMove", "allyMove") to one of: ${VALID_MOVES.join(', ')} (with pose "walk" or "run").
+   - For reaction/reveal beats, set "<role>FaceEnd" (e.g. "mcFaceEnd", "rivalFaceEnd") to a second face from VALID_FACES that triggers mid-beat when the camera cuts.
+   - Valid poses: ${VALID_POSES.join(', ')}. Valid faces: ${VALID_FACES.join(', ')}. Valid sfx: ${VALID_SFX.join(', ')}.
+
+5. LIGHTING, MOOD & VISUAL EFFECTS (PER BEAT):
+   - ${moodRule}
+   - Every beat MUST include:
+     - "grade": one of ${VALID_GRADES.join(', ')} (warm/warm_amber for safe/home, cold_night for mystery/night, alarm_red for danger/climax, sepia/bw_memory for flashbacks, teal for eerie)
+     - "rimColor": "#hex" (match heroColor, rivalColor, or "#ef4444" for alarm)
+     - "flash": true ONLY on major reveals, shocks, or twist cuts (3-frame white flash)
+     - "speedLines": true ONLY on running, shock, or climax impact beats.
+   - Progress lighting across the story (e.g. warm day -> golden sunset -> cold night -> red alarm climax -> warm/ironic finale).
+
+6. PROPS & READABLE IN-WORLD INSERT CARDS (1-TO-1 NOUN VISUALS):
+   - Whenever a beat names a key readable or concrete object (text message, clock time, newspaper, rule sign, note, clue, photo), include:
+     "insertCard": {"type": "phone_chat"|"newspaper"|"note"|"clock"|"sign"|"polaroid", "title": "short header", "body": "2-8 word readable text", "accentColor": "#hex"}
+   - Include 2 to 5 insertCards across the story so key nouns appear on screen when spoken.
+   - Also include 1 to 2 visible mid-ground 3D "sceneProps" from: ${VALID_MODULAR_PROPS.join(', ')}.
+
+Return ONLY valid JSON matching this structure (no markdown fences):
+{
+  "title": "Short punchy title under 70 chars",
+  "description": "1-2 sentence caption with #roblox #robloxstory #shorts",
+  "storyPalette": {"heroColor": "#38bdf8", "rivalColor": "#ef4444", "worldAccent": "#f59e0b"},
+  "sceneProps": [
+    {"type": "bulletin_board", "position": [-2.8, 0, -3.6], "scale": 1.0, "color": "#f59e0b"}
+  ],
+  "characters": [
+    {"id": "mc", "name": "Kael", "archetype": "human", "outfit": "Street_Hoodie_Green", "hair": "Black_Messy_Anime", "hatPath": null, "heightScale": 1.0, "wearingShades": false},
+    {"id": "rival", "name": "Mayor Vance", "archetype": "human", "outfit": "Mayor_Tuxedo", "hair": "Bacon_Brown", "hatPath": null, "heightScale": 1.06, "wearingShades": false},
+    {"id": "ally", "name": "Nora", "archetype": "human", "outfit": "School_Blazer_Girl", "hair": "Blonde_Bob", "hatPath": null, "heightScale": 0.96, "wearingShades": false}
+  ],
+  "beats": [
+    {
+      "id": "hook_1",
+      "scene": "hook",
+      "speaker": "narrator",
+      "text": "In our town, the weather vane points at whoever is planning something bad.",
+      "sfx": "boom",
+      "location": "${startLocation}",
+      "mood": "${timeOfDay === 'auto' ? 'day' : timeOfDay === 'morning' ? 'day' : timeOfDay}",
+      "grade": "warm",
+      "rimColor": "#38bdf8",
+      "flash": false,
+      "speedLines": false,
+      "cameraPreset": "establishingWide",
+      "cutToCamera": "closeUpCenter",
+      "shake": false,
+      "mcSlot": "center", "mcPose": "walk", "mcMove": "approachCenter", "mcFace": "neutral", "mcFaceEnd": "shocked",
+      "rivalSlot": "right", "rivalPose": "crossedArms", "rivalMove": "none", "rivalFace": "smug",
+      "allySlot": "left", "allyPose": "idle", "allyMove": "none", "allyFace": "ohMy"
+    }
+  ]
+}`;
+}
+
+export async function generateWithLengthRetry({
+  models,
+  basePrompt,
+  minWordsTarget = 0,
+  minWordsPrompt = 0,
+  callModel,
+  parseAndBuild,
+  deadlineMs = Date.now() + 360000,
+  maxAttemptsPerModel = 3,
+  onLog = console.log,
+}) {
+  let bestResult = null;
+  let lastErr = '';
+
+  for (const model of models) {
+    let retriedForLength = false;
+    let activePrompt = basePrompt;
+
+    for (let attempt = 0; attempt < maxAttemptsPerModel; attempt++) {
+      if (Date.now() >= deadlineMs) {
+        lastErr = lastErr || 'Model generation timed out after 6 minutes';
+        break;
+      }
+      onLog(`Calling model: ${model} (attempt ${attempt + 1}/${maxAttemptsPerModel})`);
+      try {
+        const rawText = await callModel(model, activePrompt, Math.max(1000, deadlineMs - Date.now()));
+        const result = parseAndBuild(rawText);
+        const words = result?.historyEntry?.wordCount ?? 0;
+
+        if (!bestResult || words > (bestResult.historyEntry?.wordCount ?? 0)) {
+          bestResult = result;
+        }
+
+        if (minWordsTarget <= 0 || words >= minWordsTarget) {
+          return result;
+        }
+
+        onLog(`Short script from ${model}: ${words}/${minWordsPrompt || minWordsTarget} words (min ${minWordsTarget})`);
+        if (!retriedForLength && attempt < maxAttemptsPerModel - 1) {
+          retriedForLength = true;
+          activePrompt =
+            `${basePrompt}\n\nIMPORTANT LENGTH CORRECTION: Your previous script was only ${words} words, which is too short. ` +
+            `Rewrite the full JSON with at least ${minWordsPrompt || minWordsTarget} total words (18 to 22 words per beat).`;
+          continue;
+        }
+        // Still short on this model — move on to the next stronger model.
+        break;
+      } catch (err) {
+        lastErr = err?.message || String(err);
+        if (err?.fatalForModel) {
+          break;
+        }
+        if (attempt < maxAttemptsPerModel - 1 && err?.retryDelayMs) {
+          await sleep(err.retryDelayMs);
+        }
+      }
+    }
+  }
+
+  if (bestResult) {
+    onLog(`Using longest script collected (${bestResult.historyEntry?.wordCount ?? 0} words) after exhausting models/budget.`);
+    return bestResult;
+  }
+  throw new Error(lastErr || 'Story generation failed');
+}
+
 async function callGemini(apiKey, topicHint, genre, startLocation, history, options) {
+  const isInThisTown = genre?.id === 'in_this_town';
   const {
     storyTone,
     durationConfig,
@@ -785,7 +1021,23 @@ async function callGemini(apiKey, topicHint, genre, startLocation, history, opti
       ? 'Choose beat "mood" from "day", "sunset", "night", or "alert" to match the scene.'
       : `Keep beat "mood" aligned with "${timeOfDay === 'morning' ? 'day' : timeOfDay}" (unless a brief "alert" moment fits).`;
 
-  const prompt = `You are a creative viral 9:16 Roblox Shorts director for ages 13-18.
+  const prompt = isInThisTown
+    ? buildInThisTownPrompt({
+        topicHint,
+        genre,
+        startLocation,
+        storyTone,
+        endingStyle,
+        durationConfig,
+        charIdsDesc,
+        castPresetHint,
+        recentSummary,
+        availableLocations,
+        moodRule,
+        timeOfDay,
+        forceLocation: Boolean(process.env.FORCE_LOCATION?.trim()),
+      })
+    : `You are a creative viral 9:16 Roblox Shorts director for ages 13-18.
 Genre: ${genre.label} (${genre.id})
 Story tone: ${storyTone}
 Ending style: ${endingStyle}
@@ -858,24 +1110,25 @@ Return ONLY valid JSON matching this structure (no markdown fences):
 
   const maxAttemptsPerModel = 3;
   const geminiDeadline = Date.now() + 360000; // 6 min budget for all Gemini models and attempts
+  const minWordsTarget = isInThisTown ? Math.round((durationConfig?.minWordsPrompt || 0) * 0.85) : 0;
   let lastErr = '';
-
-  for (const model of modelsToTry) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-    for (let attempt = 0; attempt < maxAttemptsPerModel; attempt++) {
-      if (Date.now() >= geminiDeadline) {
-        lastErr = lastErr || 'Gemini timed out after 6 minutes';
-        break;
-      }
-      console.log(`Calling Gemini model: ${model} (attempt ${attempt + 1}/${maxAttemptsPerModel})`);
-      try {
+  try {
+    return await generateWithLengthRetry({
+      models: modelsToTry,
+      basePrompt: prompt,
+      minWordsTarget,
+      minWordsPrompt: durationConfig?.minWordsPrompt || 0,
+      deadlineMs: geminiDeadline,
+      maxAttemptsPerModel,
+      parseAndBuild: (rawText) => buildFilesFromGenerated(parseGeminiJson(rawText), genre, startLocation, options),
+      callModel: async (model, activePrompt, timeoutMs) => {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
         const res = await fetch(url, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          signal: AbortSignal.timeout(Math.max(1000, geminiDeadline - Date.now())),
+          signal: AbortSignal.timeout(timeoutMs),
           body: JSON.stringify({
-            contents: [{parts: [{text: prompt}]}],
+            contents: [{parts: [{text: activePrompt}]}],
             generationConfig: {
               temperature: 0.95,
               maxOutputTokens: 16384,
@@ -886,22 +1139,12 @@ Return ONLY valid JSON matching this structure (no markdown fences):
 
         if (!res.ok) {
           const errBody = await res.text();
-          lastErr = `Gemini API failed for ${model} (${res.status}): ${errBody.slice(0, 400)}`;
-          console.warn(lastErr);
-          if (
-            res.status === 400 ||
-            res.status === 401 ||
-            res.status === 403 ||
-            res.status === 404 ||
-            res.status === 429 ||
-            res.status === 503
-          ) {
-            break;
-          }
-          if (attempt < maxAttemptsPerModel - 1) {
-            await sleep(1200);
-          }
-          continue;
+          const msg = `Gemini API failed for ${model} (${res.status}): ${errBody.slice(0, 400)}`;
+          console.warn(msg);
+          const err = new Error(msg);
+          if ([400, 401, 403, 404, 429, 503].includes(res.status)) err.fatalForModel = true;
+          else err.retryDelayMs = 1200;
+          throw err;
         }
 
         const data = await res.json();
@@ -916,28 +1159,15 @@ Return ONLY valid JSON matching this structure (no markdown fences):
             ? nonThoughtTexts[nonThoughtTexts.length - 1]
             : parts.find((p) => typeof p?.text === 'string')?.text;
         if (!rawText) {
-          lastErr = `Gemini returned empty response for ${model}`;
-          console.warn(lastErr);
-          if (attempt < maxAttemptsPerModel - 1) {
-            await sleep(1000);
-          }
-          continue;
+          const err = new Error(`Gemini returned empty response for ${model}`);
+          err.retryDelayMs = 1000;
+          throw err;
         }
-
-        const parsed = parseGeminiJson(rawText);
-        return buildFilesFromGenerated(parsed, genre, startLocation, options);
-      } catch (err) {
-        lastErr = `Gemini request/validation error for ${model}: ${err?.message || err}`;
-        console.warn(lastErr);
-        const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError' || /timeout|aborted/i.test(String(err?.message || ''));
-        if (isTimeout) {
-          break;
-        }
-        if (attempt < maxAttemptsPerModel - 1) {
-          await sleep(1200);
-        }
-      }
-    }
+        return rawText;
+      },
+    });
+  } catch (err) {
+    lastErr = err?.message || String(err);
   }
 
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
@@ -1114,10 +1344,20 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
     _sanitizedText: sanitizeText(b.text, 'Wait until you see what happened next.'),
   }));
 
-  const topSceneProps = sanitizeSceneProps(gen.sceneProps);
+  const isInThisTown = genre?.id === 'in_this_town';
+  const storyPalette = isInThisTown
+    ? {
+        heroColor: sanitizeHex(gen.storyPalette?.heroColor, '#38bdf8'),
+        rivalColor: sanitizeHex(gen.storyPalette?.rivalColor, '#ef4444'),
+        worldAccent: sanitizeHex(gen.storyPalette?.worldAccent, '#f59e0b'),
+      }
+    : undefined;
+
+  const topSceneProps = sanitizeSceneProps(gen.sceneProps, isInThisTown);
   const locationsUsed = new Set();
   const hasAlly = characterCount >= 3;
   const hasExtra = characterCount >= 4;
+  let prevCamKey = null;
 
   boundedBeats.forEach((b, idx) => {
     const id = `beat_${idx + 1}`;
@@ -1141,8 +1381,30 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
     const allySlot = hasAlly ? claimSlot(b.allySlot, ['left', 'back', 'right', 'center']) : null;
     const extraSlot = hasExtra ? claimSlot(b.extraSlot, ['back', 'right', 'left', 'center']) : null;
 
-    const camKey = preset.cameras[b.cameraPreset] ? b.cameraPreset : 'establishingWide';
+    let camKey = preset.cameras[b.cameraPreset] ? b.cameraPreset : 'establishingWide';
+    if (isInThisTown) {
+      if (camKey === prevCamKey) {
+        const rotation = ['closeUpCenter', 'overShoulderRight', 'lowAngleHero', 'overShoulderLeft', 'highAngleWide', 'closeUpLeft'];
+        camKey = rotation.find((k) => k !== prevCamKey && preset.cameras[k]) || camKey;
+      }
+      prevCamKey = camKey;
+    }
     const cam = preset.cameras[camKey];
+
+    let subShots;
+    if (isInThisTown) {
+      const cutCandidates = ['closeUpCenter', 'closeUpLeft', 'closeUpRight', 'overShoulderRight', 'lowAngleHero', 'dutchTension'];
+      let cutKey =
+        preset.cameras[b.cutToCamera] && b.cutToCamera !== camKey
+          ? b.cutToCamera
+          : cutCandidates.find((k) => k !== camKey && preset.cameras[k]) || camKey;
+      const cutCam = preset.cameras[cutKey] || cam;
+      const isTense = b.shake === true || b.scene === 'twist' || b.scene === 'climax' || cutKey === 'dutchTension';
+      subShots = [
+        {atProgress: 0, start: cam.start, end: cam.end, ...(b.shake === true ? {shake: 0.03} : {})},
+        {atProgress: 0.54, start: cutCam.start, end: cutCam.end, ...(isTense ? {shake: 0.035} : {})},
+      ];
+    }
 
     const validSpeakers = ['narrator', 'mc', 'rival'];
     if (hasAlly) validSpeakers.push('ally');
@@ -1165,39 +1427,49 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
       return s || undefined;
     };
 
+    const makeActor = (role, slotName, defaultPose, defaultFace, defaultHeadColor) => {
+      const pose = pick(b[`${role}Pose`], VALID_POSES, defaultPose);
+      const face = pick(b[`${role}Face`], VALID_FACES, defaultFace);
+      const headNum = sanitizeHeadNum(b[`${role}HeadNumber`]);
+      const baseActor = {
+        pos: preset.slots[slotName].pos,
+        rotY: preset.slots[slotName].rotY,
+        pose,
+        face,
+        ...(headNum ? {headNumber: headNum, headNumberColor: sanitizeHex(b[`${role}HeadNumberColor`], defaultHeadColor)} : {}),
+      };
+      if (isInThisTown) {
+        const rawMove = b[`${role}Move`];
+        const moveKind =
+          typeof rawMove === 'string' && VALID_MOVES.includes(rawMove) && rawMove !== 'none'
+            ? rawMove
+            : pose === 'walk' || pose === 'run'
+              ? 'approachCenter'
+              : null;
+        if (moveKind) {
+          const endpoints = computeWalkEndpoints(preset.slots[slotName].pos, moveKind, Boolean(preset.isInterior));
+          if (endpoints) {
+            baseActor.moveFrom = endpoints.moveFrom;
+            baseActor.moveTo = endpoints.moveTo;
+          }
+        }
+        const rawFaceEnd = b[`${role}FaceEnd`];
+        if (typeof rawFaceEnd === 'string' && VALID_FACES.includes(rawFaceEnd) && rawFaceEnd !== face) {
+          baseActor.faceEnd = rawFaceEnd;
+        }
+      }
+      return baseActor;
+    };
+
     const actors = {
-      mc: {
-        pos: preset.slots[mcSlot].pos,
-        rotY: preset.slots[mcSlot].rotY,
-        pose: pick(b.mcPose, VALID_POSES, 'crossedArms'),
-        face: pick(b.mcFace, VALID_FACES, 'smug'),
-        ...(sanitizeHeadNum(b.mcHeadNumber) ? {headNumber: sanitizeHeadNum(b.mcHeadNumber), headNumberColor: sanitizeHex(b.mcHeadNumberColor, '#facc15')} : {}),
-      },
-      rival: {
-        pos: preset.slots[rivalSlot].pos,
-        rotY: preset.slots[rivalSlot].rotY,
-        pose: pick(b.rivalPose, VALID_POSES, 'talk'),
-        face: pick(b.rivalFace, VALID_FACES, 'angry'),
-        ...(sanitizeHeadNum(b.rivalHeadNumber) ? {headNumber: sanitizeHeadNum(b.rivalHeadNumber), headNumberColor: sanitizeHex(b.rivalHeadNumberColor, '#ef4444')} : {}),
-      },
+      mc: makeActor('mc', mcSlot, 'crossedArms', 'smug', '#facc15'),
+      rival: makeActor('rival', rivalSlot, 'talk', 'angry', '#ef4444'),
     };
     if (hasAlly && allySlot) {
-      actors.ally = {
-        pos: preset.slots[allySlot].pos,
-        rotY: preset.slots[allySlot].rotY,
-        pose: pick(b.allyPose, VALID_POSES, 'idle'),
-        face: pick(b.allyFace, VALID_FACES, 'neutral'),
-        ...(sanitizeHeadNum(b.allyHeadNumber) ? {headNumber: sanitizeHeadNum(b.allyHeadNumber), headNumberColor: sanitizeHex(b.allyHeadNumberColor, '#38bdf8')} : {}),
-      };
+      actors.ally = makeActor('ally', allySlot, 'idle', 'neutral', '#38bdf8');
     }
     if (hasExtra && extraSlot) {
-      actors.extra = {
-        pos: preset.slots[extraSlot].pos,
-        rotY: preset.slots[extraSlot].rotY,
-        pose: pick(b.extraPose, VALID_POSES, 'idle'),
-        face: pick(b.extraFace, VALID_FACES, 'neutral'),
-        ...(sanitizeHeadNum(b.extraHeadNumber) ? {headNumber: sanitizeHeadNum(b.extraHeadNumber), headNumberColor: sanitizeHex(b.extraHeadNumberColor, '#a855f7')} : {}),
-      };
+      actors.extra = makeActor('extra', extraSlot, 'idle', 'neutral', '#a855f7');
     }
 
     const defaultMood =
@@ -1206,19 +1478,28 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
         : timeOfDay === 'morning'
           ? 'day'
           : timeOfDay;
-    const beatProps = sanitizeSceneProps(b.sceneProps);
-    storyboardBeats.push({
+    const beatProps = sanitizeSceneProps(b.sceneProps, isInThisTown);
+    const resolvedMood = ['day', 'night', 'sunset', 'alert'].includes(b.mood)
+      ? timeOfDay !== 'auto' && b.mood !== 'alert'
+        ? defaultMood
+        : b.mood
+      : defaultMood;
+    const beatEntry = {
       id,
       location: locId,
-      mood: ['day', 'night', 'sunset', 'alert'].includes(b.mood)
-        ? timeOfDay !== 'auto' && b.mood !== 'alert'
-          ? defaultMood
-          : b.mood
-        : defaultMood,
+      mood: resolvedMood,
       camera: cam,
       sceneProps: beatProps.length > 0 ? beatProps : topSceneProps,
       actors,
-    });
+    };
+    if (isInThisTown) {
+      beatEntry.speaker = speaker;
+      beatEntry.subShots = subShots;
+      beatEntry.lighting = sanitizeLighting({...b, mood: resolvedMood}, storyPalette, ttsBeats[ttsBeats.length - 1].sfx);
+      const insertCard = sanitizeInsertCard(b.insertCard);
+      if (insertCard) beatEntry.insertCard = insertCard;
+    }
+    storyboardBeats.push(beatEntry);
   });
 
   const bgSeedBase = Math.floor(10000 + Math.random() * 89000);
@@ -1244,6 +1525,7 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
       storyTone,
       cameraStyle,
       bgSeedBase,
+      ...(storyPalette ? {storyPalette} : {}),
       sceneProps: topSceneProps,
       characters,
       beats: storyboardBeats,
