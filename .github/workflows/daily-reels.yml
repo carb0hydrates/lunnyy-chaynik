@@ -345,6 +345,7 @@ jobs:
           fi
 
       - name: Upload to YouTube Shorts
+        id: youtube
         if: github.event.inputs.skip_upload != 'true'
         continue-on-error: true
         timeout-minutes: 5
@@ -372,6 +373,7 @@ jobs:
           echo "VIDEO_PUBLIC_URL=https://github.com/${{ github.repository }}/releases/download/${TAG}/dynamic-story.mp4" >> "$GITHUB_ENV"
 
       - name: Upload to Instagram Reels
+        id: instagram
         if: github.event.inputs.skip_upload != 'true'
         timeout-minutes: 5
         env:
@@ -393,13 +395,20 @@ jobs:
           TAG="temp-reel-${{ github.run_id }}-${{ github.run_attempt }}"
           gh release delete "$TAG" --yes --cleanup-tag || true
 
+      # History only counts videos that really reached YouTube or Instagram; !cancelled() keeps it running if one upload failed.
       - name: Persist reel history for anti-repetition
-        if: steps.parse-options.outputs.reuse_run_id == '' && github.event.inputs.skip_upload != 'true'
+        if: "!cancelled() && steps.parse-options.outputs.reuse_run_id == '' && github.event.inputs.skip_upload != 'true' && (steps.youtube.outputs.uploaded == 'true' || steps.instagram.outputs.uploaded == 'true')"
         run: |
           TARGET_RUN_ID="${{ github.run_id }}"
           if [ -f "artifacts/render-bundle-${TARGET_RUN_ID}/stories/history.json" ]; then
             mkdir -p stories
             cp "artifacts/render-bundle-${TARGET_RUN_ID}/stories/history.json" stories/history.json
+            node -e '
+              const fs = require("fs");
+              const h = JSON.parse(fs.readFileSync("stories/history.json", "utf8"));
+              if (h.length) h[h.length - 1].uploaded = true;
+              fs.writeFileSync("stories/history.json", JSON.stringify(h, null, 2));
+            '
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add stories/history.json
