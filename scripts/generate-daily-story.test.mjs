@@ -18,14 +18,14 @@ test('in_this_town has 50 unique themes and valid locations', () => {
   for (const loc of town.preferredLocations) assert.ok(BASE_LOCATION_IDS.includes(loc), loc);
 });
 
-test('in_this_town length: 100-200 kept, anything else becomes random 100-200', () => {
-  assert.equal(resolveTargetSeconds('150', town), 150);
-  assert.equal(resolveTargetSeconds('100', town), 100);
-  assert.equal(resolveTargetSeconds('200', town), 200);
-  for (const raw of ['60', '230', 'auto', '', undefined, 'standard_60s', 'abc']) {
+test('in_this_town length: 70-120 kept, anything else becomes random 70-120', () => {
+  assert.equal(resolveTargetSeconds('95', town), 95);
+  assert.equal(resolveTargetSeconds('70', town), 70);
+  assert.equal(resolveTargetSeconds('120', town), 120);
+  for (const raw of ['60', '150', '230', 'auto', '', undefined, 'standard_60s', 'abc']) {
     for (let i = 0; i < 50; i++) {
       const s = resolveTargetSeconds(raw, town);
-      assert.ok(s >= 100 && s <= 200, `${raw} -> ${s}`);
+      assert.ok(s >= 70 && s <= 120, `${raw} -> ${s}`);
     }
   }
 });
@@ -141,37 +141,60 @@ test('non-in_this_town genres stay untouched (no subShots, lighting, insertCard,
   assert.equal(b1.actors.mc.faceEnd, undefined);
 });
 
-test('generateWithLengthRetry retries short scripts, falls back to next model, and keeps longest', async () => {
+test('generateWithLengthRetry accepts any script in [70s, 120s], retries too-short/too-long, and keeps closest', async () => {
+  // Accepts anything inside [320, 550] immediately on attempt 1
+  let immediateCalls = 0;
+  const resOk = await generateWithLengthRetry({
+    models: ['lite'],
+    basePrompt: 'PROMPT',
+    minWordsTarget: 320,
+    maxWordsTarget: 550,
+    onLog: () => {},
+    callModel: async () => {
+      immediateCalls++;
+      return JSON.stringify({words: 360});
+    },
+    parseAndBuild: (raw) => ({historyEntry: {wordCount: JSON.parse(raw).words}}),
+  });
+  assert.equal(resOk.historyEntry.wordCount, 360);
+  assert.equal(immediateCalls, 1);
+
+  // Too short -> retries once -> falls back to next model; too long -> retries with tighten correction
   const calls = [];
   const res1 = await generateWithLengthRetry({
     models: ['lite', 'strong'],
     basePrompt: 'PROMPT',
-    minWordsTarget: 400,
-    minWordsPrompt: 470,
+    minWordsTarget: 320,
+    maxWordsTarget: 550,
     onLog: () => {},
     callModel: async (model, prompt) => {
-      calls.push({model, hasCorrection: prompt.includes('IMPORTANT LENGTH CORRECTION')});
-      if (model === 'lite' && calls.length === 1) return JSON.stringify({words: 300});
-      if (model === 'lite' && calls.length === 2) return JSON.stringify({words: 350});
-      return JSON.stringify({words: 450});
+      calls.push({
+        model,
+        tooShortNote: prompt.includes('under 70 seconds'),
+        tooLongNote: prompt.includes('over 2 minutes'),
+      });
+      if (model === 'lite' && calls.length === 1) return JSON.stringify({words: 240});
+      if (model === 'lite' && calls.length === 2) return JSON.stringify({words: 620});
+      return JSON.stringify({words: 410});
     },
     parseAndBuild: (raw) => ({historyEntry: {wordCount: JSON.parse(raw).words}}),
   });
-  assert.equal(res1.historyEntry.wordCount, 450);
+  assert.equal(res1.historyEntry.wordCount, 410);
   assert.deepEqual(calls, [
-    {model: 'lite', hasCorrection: false},
-    {model: 'lite', hasCorrection: true},
-    {model: 'strong', hasCorrection: false},
+    {model: 'lite', tooShortNote: false, tooLongNote: false},
+    {model: 'lite', tooShortNote: true, tooLongNote: false},
+    {model: 'strong', tooShortNote: false, tooLongNote: false},
   ]);
 
-  // Exhausted models: returns longest collected instead of failing
+  // Exhausted models: returns closest to [320, 550] instead of failing
   const res2 = await generateWithLengthRetry({
     models: ['m1', 'm2'],
     basePrompt: 'PROMPT',
-    minWordsTarget: 500,
+    minWordsTarget: 320,
+    maxWordsTarget: 550,
     onLog: () => {},
-    callModel: async (model) => JSON.stringify({words: model === 'm1' ? 380 : 320}),
+    callModel: async (model) => JSON.stringify({words: model === 'm1' ? 290 : 650}),
     parseAndBuild: (raw) => ({historyEntry: {wordCount: JSON.parse(raw).words}}),
   });
-  assert.equal(res2.historyEntry.wordCount, 380);
+  assert.equal(res2.historyEntry.wordCount, 290);
 });

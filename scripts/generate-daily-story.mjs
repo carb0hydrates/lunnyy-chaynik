@@ -306,7 +306,7 @@ export const GENRE_CATALOG = [
     label: 'In This Town: Strange Rules, Hidden Truths & Callback Twists',
     preferredLocations: ['RobloxTown', 'MansionNeighborhood', 'BakeryInterior', 'SchoolExterior', 'MayorsVault', 'ShadowForest'],
     // Own length range: a typed length inside it is kept, anything else (including auto) becomes random inside it.
-    autoSeconds: [100, 200],
+    autoSeconds: [70, 120],
     beat1Max: 16,
     inventWhenThemesRunOut: true,
     hookRule:
@@ -760,6 +760,8 @@ function buildInThisTownPrompt({
   storyTone,
   endingStyle,
   durationConfig,
+  minWordsWindow,
+  maxWordsWindow,
   charIdsDesc,
   castPresetHint,
   recentSummary,
@@ -781,8 +783,8 @@ ${castPresetHint}
 DO NOT REPEAT THESE RECENT VIDEOS (make the plot, characters, locations, and visual vibe completely different):
 ${recentSummary || '(none yet)'}
 
-1. STORY STRUCTURE & PACING (${durationConfig.label}):
-   - Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling roughly ${durationConfig.minWordsPrompt} to ${durationConfig.maxWordsPrompt} words across all beats (~18 to 22 words per beat; Beat 1 is ${genre.beat1Max || 16} words or fewer; final beat is 25 words or fewer). Short beats make the video too short.
+1. STORY STRUCTURE & PACING (70 to 120 seconds):
+   - Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling anywhere between ${minWordsWindow} and ${maxWordsWindow} words (70 seconds to 2 minutes of speech; Beat 1 is ${genre.beat1Max || 16} words or fewer; final beat is 25 words or fewer). Any script in this 70s–120s range is great.
    - ${genre.hookRule}
    - ${genre.mcRule}
    - ${genre.arcRule}
@@ -846,6 +848,7 @@ export async function generateWithLengthRetry({
   models,
   basePrompt,
   minWordsTarget = 0,
+  maxWordsTarget = Infinity,
   minWordsPrompt = 0,
   callModel,
   parseAndBuild,
@@ -854,7 +857,14 @@ export async function generateWithLengthRetry({
   onLog = console.log,
 }) {
   let bestResult = null;
+  let bestDist = Infinity;
   let lastErr = '';
+
+  const distFromWindow = (words) => {
+    if (minWordsTarget > 0 && words < minWordsTarget) return minWordsTarget - words;
+    if (Number.isFinite(maxWordsTarget) && words > maxWordsTarget) return words - maxWordsTarget;
+    return 0;
+  };
 
   for (const model of models) {
     let retriedForLength = false;
@@ -870,24 +880,32 @@ export async function generateWithLengthRetry({
         const rawText = await callModel(model, activePrompt, Math.max(1000, deadlineMs - Date.now()));
         const result = parseAndBuild(rawText);
         const words = result?.historyEntry?.wordCount ?? 0;
+        const dist = distFromWindow(words);
 
-        if (!bestResult || words > (bestResult.historyEntry?.wordCount ?? 0)) {
+        if (!bestResult || dist < bestDist) {
           bestResult = result;
+          bestDist = dist;
         }
 
-        if (minWordsTarget <= 0 || words >= minWordsTarget) {
+        if (dist === 0) {
           return result;
         }
 
-        onLog(`Short script from ${model}: ${words}/${minWordsPrompt || minWordsTarget} words (min ${minWordsTarget})`);
+        const tooShort = minWordsTarget > 0 && words < minWordsTarget;
+        const windowLabel = Number.isFinite(maxWordsTarget)
+          ? `${minWordsTarget}–${maxWordsTarget} words (70–120s)`
+          : `at least ${minWordsPrompt || minWordsTarget} words`;
+        onLog(
+          `${tooShort ? 'Short' : 'Long'} script from ${model}: ${words} words (target ${windowLabel})`,
+        );
         if (!retriedForLength && attempt < maxAttemptsPerModel - 1) {
           retriedForLength = true;
-          activePrompt =
-            `${basePrompt}\n\nIMPORTANT LENGTH CORRECTION: Your previous script was only ${words} words, which is too short. ` +
-            `Rewrite the full JSON with at least ${minWordsPrompt || minWordsTarget} total words (18 to 22 words per beat).`;
+          activePrompt = tooShort
+            ? `${basePrompt}\n\nIMPORTANT LENGTH CORRECTION: Your previous script was only ${words} words (under 70 seconds). Rewrite the full JSON so total words are between ${windowLabel}.`
+            : `${basePrompt}\n\nIMPORTANT LENGTH CORRECTION: Your previous script was ${words} words (over 2 minutes). Tighten the full JSON so total words are between ${windowLabel}.`;
           continue;
         }
-        // Still short on this model — move on to the next stronger model.
+        // Still outside window on this model — move on to the next stronger model.
         break;
       } catch (err) {
         lastErr = err?.message || String(err);
@@ -902,7 +920,7 @@ export async function generateWithLengthRetry({
   }
 
   if (bestResult) {
-    onLog(`Using longest script collected (${bestResult.historyEntry?.wordCount ?? 0} words) after exhausting models/budget.`);
+    onLog(`Using closest script collected (${bestResult.historyEntry?.wordCount ?? 0} words) after exhausting models/budget.`);
     return bestResult;
   }
   throw new Error(lastErr || 'Story generation failed');
@@ -958,6 +976,10 @@ async function callGemini(apiKey, topicHint, genre, startLocation, history, opti
       ? 'Choose beat "mood" from "day", "sunset", "night", or "alert" to match the scene.'
       : `Keep beat "mood" aligned with "${timeOfDay === 'morning' ? 'day' : timeOfDay}" (unless a brief "alert" moment fits).`;
 
+  const wps = options.wordsPerSecond || DEFAULT_WORDS_PER_SECOND;
+  const minWordsWindow = Math.round(70 * wps);
+  const maxWordsWindow = Math.round(120 * wps);
+
   const prompt = isInThisTown
     ? buildInThisTownPrompt({
         topicHint,
@@ -966,6 +988,8 @@ async function callGemini(apiKey, topicHint, genre, startLocation, history, opti
         storyTone,
         endingStyle,
         durationConfig,
+        minWordsWindow,
+        maxWordsWindow,
         charIdsDesc,
         castPresetHint,
         recentSummary,
@@ -1047,13 +1071,15 @@ Return ONLY valid JSON matching this structure (no markdown fences):
 
   const maxAttemptsPerModel = 3;
   const geminiDeadline = Date.now() + 360000; // 6 min budget for all Gemini models and attempts
-  const minWordsTarget = isInThisTown ? Math.round((durationConfig?.minWordsPrompt || 0) * 0.85) : 0;
+  const minWordsTarget = isInThisTown ? minWordsWindow : 0;
+  const maxWordsTarget = isInThisTown ? maxWordsWindow : Infinity;
   let lastErr = '';
   try {
     return await generateWithLengthRetry({
       models: modelsToTry,
       basePrompt: prompt,
       minWordsTarget,
+      maxWordsTarget,
       minWordsPrompt: durationConfig?.minWordsPrompt || 0,
       deadlineMs: geminiDeadline,
       maxAttemptsPerModel,
