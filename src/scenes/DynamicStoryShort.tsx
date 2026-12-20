@@ -515,7 +515,7 @@ export const DynamicStoryShort: React.FC = () => {
       <ThreeCanvas
         width={width}
         height={height}
-        dpr={1}
+        dpr={IS_FAST_RENDER ? 0.75 : 1}
         shadows={false}
         gl={{antialias: false, powerPreference: 'high-performance'}}
       >
