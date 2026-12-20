@@ -223,7 +223,7 @@ const VALID_SFX = [
   'finale_swell',
 ];
 
-const GENRE_CATALOG = [
+export const GENRE_CATALOG = [
   {
     id: 'teen_outsmart',
     label: 'Clever Teen Reversals & Viral Setups',
