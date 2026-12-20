@@ -548,16 +548,6 @@ export const DynamicStoryShort: React.FC = () => {
         {location === 'ShadowForest' && <ShadowForest mood={toSkyMode(mood, 'night')} runeColor={variant.accentColor} />}
         {location === 'IndoorLoungeCorner' && <IndoorLoungeCorner alertLights={isAlert} />}
 
-        {/* === LIGHTWEIGHT 3D BEAT RIM LIGHT (in_this_town) === */}
-        {beat.lighting?.rimColor && (
-          <pointLight
-            position={[0, 4.5, -3.5]}
-            intensity={1.6}
-            distance={14}
-            color={beat.lighting.rimColor}
-          />
-        )}
-
         {/* === AI MODULAR SCENE PROPS === */}
         <ModularSceneProps props={mergedProps} />
 

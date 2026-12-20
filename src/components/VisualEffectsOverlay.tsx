@@ -40,14 +40,14 @@ interface VisualEffectsOverlayProps {
   beatDuration: number;
 }
 
-const GRADE_STYLES: Record<ColorGrade, {tint: string; vignette: number; backdropFilter?: string}> = {
+const GRADE_STYLES: Record<ColorGrade, {tint: string; vignette: number}> = {
   warm: {tint: 'rgba(255, 200, 120, 0.08)', vignette: 0.22},
-  warm_amber: {tint: 'rgba(249, 115, 22, 0.14)', vignette: 0.28},
-  cold_night: {tint: 'rgba(30, 58, 138, 0.22)', vignette: 0.4},
-  alarm_red: {tint: 'rgba(220, 38, 38, 0.22)', vignette: 0.45},
-  sepia: {tint: 'rgba(146, 64, 14, 0.24)', vignette: 0.42, backdropFilter: 'sepia(0.55)'},
-  bw_memory: {tint: 'rgba(15, 23, 42, 0.16)', vignette: 0.45, backdropFilter: 'grayscale(0.95) contrast(1.1)'},
-  teal: {tint: 'rgba(13, 148, 136, 0.18)', vignette: 0.36},
+  warm_amber: {tint: 'rgba(249, 115, 22, 0.13)', vignette: 0.28},
+  cold_night: {tint: 'rgba(30, 58, 138, 0.20)', vignette: 0.38},
+  alarm_red: {tint: 'rgba(220, 38, 38, 0.18)', vignette: 0.42},
+  sepia: {tint: 'rgba(146, 64, 14, 0.20)', vignette: 0.4},
+  bw_memory: {tint: 'rgba(15, 23, 42, 0.22)', vignette: 0.42},
+  teal: {tint: 'rgba(13, 148, 136, 0.16)', vignette: 0.34},
   neutral: {tint: 'transparent', vignette: 0.18},
 };
 
@@ -271,13 +271,11 @@ export const VisualEffectsOverlay: React.FC<VisualEffectsOverlayProps> = ({
 
   return (
     <AbsoluteFill style={{pointerEvents: 'none'}}>
-      {/* Color grade tint */}
-      {(gradeStyle.tint !== 'transparent' || gradeStyle.backdropFilter) && (
+      {/* Color grade tint (plain alpha composite — zero WebGL readback on CPU swangle) */}
+      {gradeStyle.tint !== 'transparent' && (
         <AbsoluteFill
           style={{
             backgroundColor: gradeStyle.tint,
-            mixBlendMode: 'multiply',
-            backdropFilter: gradeStyle.backdropFilter,
           }}
         />
       )}
