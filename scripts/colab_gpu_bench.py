@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import time
 
-REPO_URL = "https://github.com/rajatkolhapure/roblox-remotion.git"
+REPO_URL = "https://github.com/carb0hydrates/lunnyy-chaynik.git"
 
 
 def run(cmd: str, check: bool = True, cwd: str | None = None) -> tuple[int, float]:

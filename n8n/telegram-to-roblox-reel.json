@@ -259,7 +259,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.github.com/repos/carb0hydrates/roblox-remotion-num-nummm/actions/workflows/daily-reels.yml/dispatches",
+        "url": "https://api.github.com/repos/carb0hydrates/lunnyy-chaynik/actions/workflows/daily-reels.yml/dispatches",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
