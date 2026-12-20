@@ -583,9 +583,9 @@ export const DynamicStoryShort: React.FC = () => {
     const subProgress = Math.max(0, Math.min(1, (progress - (activeSub.atProgress ?? 0)) / subSpan));
     const subStart = sanitizeCameraShot(activeSub.start, DEFAULT_CAMERA_SHOT);
     const subEnd = sanitizeCameraShot(activeSub.end, subStart);
-    cam = interpolateShot(subStart, subEnd, subProgress, {easing: 'smootherstep'});
+    cam = interpolateShot(subStart, subEnd, subProgress, {easing: 'smootherstep', damping: 0.25});
     if (typeof activeSub.shake === 'number' && activeSub.shake > 0) {
-      const amp = activeSub.shake;
+      const amp = activeSub.shake * 0.55;
       cam = {
         ...cam,
         pos: [
@@ -600,6 +600,7 @@ export const DynamicStoryShort: React.FC = () => {
     const camEnd = sanitizeCameraShot(beat.camera?.end, camStart);
     cam = interpolateShot(camStart, camEnd, progress, {
       easing: 'smootherstep',
+      damping: 0.25,
     });
   }
   const isInThisTown = STORYBOARD?.genre === 'in_this_town';
@@ -780,8 +781,9 @@ export const DynamicStoryShort: React.FC = () => {
             if (isMacroInsert) {
               if (los.u > 0.02 && los.u < 0.98 && los.dist < 1.5) return null;
             } else if (char.id !== activeSubShot?.focusTarget && los.u > 0.04 && los.u < 0.96 && los.dist < 1.35) {
-              const steppedX = safePos[0] + los.perpX * 1.9;
-              const steppedZ = safePos[2] + los.perpZ * 1.9;
+              const stepDist = Math.max(1.9, 2.2 - los.dist);
+              const steppedX = safePos[0] + los.perpX * stepDist;
+              const steppedZ = safePos[2] + los.perpZ * stepDist;
               if (boundsKey) {
                 const rb = ROOM_CAMERA_BOUNDS[boundsKey];
                 safePos = [
@@ -826,7 +828,7 @@ export const DynamicStoryShort: React.FC = () => {
             }
             const refCamYaw = Math.atan2(shotRefPos[0] - safePos[0], shotRefPos[2] - safePos[2]);
             const deltaFromCam = wrapAngleRad(safeRotY - refCamYaw);
-            const MAX_FRONT_TURN_RAD = 0.78; // ~45 deg — never show back of head
+            const MAX_FRONT_TURN_RAD = 0.52; // ~30 deg — keep torso & face clearly visible to camera
             if (Math.abs(deltaFromCam) > MAX_FRONT_TURN_RAD) {
               safeRotY = refCamYaw + (deltaFromCam >= 0 ? MAX_FRONT_TURN_RAD : -MAX_FRONT_TURN_RAD);
             }
@@ -868,18 +870,24 @@ export const DynamicStoryShort: React.FC = () => {
               desiredOffset = charIdx % 2 === 0 ? 0.38 : -0.38;
             }
 
-            // Clamp to natural neck range [-0.55, 0.55] and guarantee >= 18 deg off camera lens
-            desiredOffset = Math.max(-0.55, Math.min(0.55, desiredOffset));
+            // Clamp neck turn and combined head yaw relative to camera so faces never turn sideways/hidden
+            desiredOffset = Math.max(-0.35, Math.min(0.35, desiredOffset));
             const camYaw = Math.atan2(cam.pos[0] - safePos[0], cam.pos[2] - safePos[2]);
-            const angleToCam = wrapAngleRad(safeRotY + desiredOffset - camYaw);
+            let angleToCam = wrapAngleRad(safeRotY + desiredOffset - camYaw);
+            const MAX_TOTAL_HEAD_YAW_RAD = 0.62; // ~35.5 deg total combined head angle from camera
+            if (Math.abs(angleToCam) > MAX_TOTAL_HEAD_YAW_RAD) {
+              const clampedAngle = angleToCam >= 0 ? MAX_TOTAL_HEAD_YAW_RAD : -MAX_TOTAL_HEAD_YAW_RAD;
+              desiredOffset = Math.max(-0.35, Math.min(0.35, wrapAngleRad(camYaw + clampedAngle - safeRotY)));
+              angleToCam = wrapAngleRad(safeRotY + desiredOffset - camYaw);
+            }
             if (Math.abs(angleToCam) < MIN_EYELINE_ANGLE_RAD) {
               const pushSign = angleToCam >= 0 ? 1 : -1;
               const needed = MIN_EYELINE_ANGLE_RAD - Math.abs(angleToCam);
               let adjusted = desiredOffset + pushSign * needed;
-              if (adjusted > 0.55 || adjusted < -0.55) {
-                adjusted = Math.max(-0.55, Math.min(0.55, desiredOffset - pushSign * (MIN_EYELINE_ANGLE_RAD + Math.abs(angleToCam))));
+              if (adjusted > 0.35 || adjusted < -0.35 || Math.abs(wrapAngleRad(safeRotY + adjusted - camYaw)) > MAX_TOTAL_HEAD_YAW_RAD) {
+                adjusted = Math.max(-0.35, Math.min(0.35, desiredOffset - pushSign * (MIN_EYELINE_ANGLE_RAD + Math.abs(angleToCam))));
               }
-              desiredOffset = Math.max(-0.55, Math.min(0.55, adjusted));
+              desiredOffset = Math.max(-0.35, Math.min(0.35, adjusted));
             }
             eyelineYawOffset = desiredOffset;
             headRotOffset = [0, 0, 0];

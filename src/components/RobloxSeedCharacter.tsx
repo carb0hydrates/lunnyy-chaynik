@@ -1846,8 +1846,8 @@ export const RobloxSeedCharacter: React.FC<RobloxSeedCharacterProps> = ({
     }
     if (joints.neck) {
       const clampedEyelineYaw = Math.max(
-        -0.55,
-        Math.min(0.55, Number.isFinite(eyelineYawOffset) ? eyelineYawOffset : 0),
+        -0.35,
+        Math.min(0.35, Number.isFinite(eyelineYawOffset) ? eyelineYawOffset : 0),
       );
       joints.neck.rotation.set(
         p.neckRot[0] + headRotOffset[0],
