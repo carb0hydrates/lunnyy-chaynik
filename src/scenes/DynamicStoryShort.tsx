@@ -729,6 +729,7 @@ export const DynamicStoryShort: React.FC = () => {
               heightScale={bgHeight}
               poses={[{atFrame: 0, pose: slot.pose, blendFrames: 0}]}
               face={slot.face}
+              phaseOffset={idx * 1.73 + 0.5}
               position={slot.pos}
               rotation={[0, slot.rotY, 0]}
               rimLight

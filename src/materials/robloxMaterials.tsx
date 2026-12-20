@@ -728,6 +728,13 @@ export const NoiseMaterial: React.FC<NoiseMaterialProps> = ({
     } else if (palette.primary) {
       base.lerp(new THREE.Color(palette.primary), 0.22);
     }
+    // Pure material color balance (no VFX/filters): restore saturation lost in RGB lerp
+    // and widen light-vs-shadow separation around mid-lightness to match reference richness.
+    const hsl = {h: 0, s: 0, l: 0};
+    base.getHSL(hsl);
+    const liftedSat = Math.min(0.88, Math.max(0, hsl.s + (hsl.s > 0.04 ? 0.14 : 0)));
+    const contrastL = Math.min(0.96, Math.max(0.04, 0.48 + (hsl.l - 0.48) * 1.24));
+    base.setHSL(hsl.h, liftedSat, contrastL);
     return `#${base.getHexString()}`;
   }, [color, painterly, palette.primary, palette.shadow]);
 
