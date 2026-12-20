@@ -309,6 +309,22 @@ function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+// Themes already used in an uploaded video are skipped; videos that were never uploaded do not count.
+export function pickTheme(genre, history) {
+  const used = new Set(
+    history.filter((h) => h.uploaded === true && h.genre === genre.id && h.theme).map((h) => h.theme),
+  );
+  const fresh = genre.themes.filter((t) => !used.has(t));
+  if (fresh.length > 0) return {topic: pickRandom(fresh), fromList: true};
+  if (genre.inventWhenThemesRunOut) {
+    return {
+      topic: `Invent a brand-new original premise for the "${genre.label}" genre. It must be different from all of these: ${genre.themes.join(' | ')}`,
+      fromList: false,
+    };
+  }
+  return {topic: pickRandom(genre.themes), fromList: true};
+}
+
 function stripEmojis(text) {
   return String(text ?? '')
     .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '')
@@ -507,7 +523,7 @@ function durationConfigFor(seconds, wordsPerSecond) {
 }
 
 async function saveHistory(history, entry) {
-  const next = [...history, entry].slice(-20);
+  const next = [...history, entry].slice(-200);
   await fs.writeFile(HISTORY_PATH, JSON.stringify(next, null, 2), 'utf8');
 }
 
@@ -1189,7 +1205,8 @@ async function main() {
   options.durationConfig = durationConfigFor(options.targetSeconds, options.wordsPerSecond);
   const {genre, startLocation} = selectGenreAndStart(history);
   const customTopic = process.env.CUSTOM_TOPIC?.trim();
-  const topic = customTopic || pickRandom(genre.themes);
+  const picked = customTopic ? null : pickTheme(genre, history);
+  const topic = customTopic || picked.topic;
 
   console.log(
     `Generating Roblox Short [genre=${genre.id}, tone=${options.storyTone}, duration=${options.durationPreset}, start=${startLocation}, presets=${options.chosenPresets.map((p) => p.id).join(',')}] for topic: "${topic}"`,
@@ -1216,7 +1233,8 @@ async function main() {
     JSON.stringify(storyboard, null, 2),
     'utf8',
   );
-  await saveHistory(history, historyEntry);
+  // "uploaded" is set to true by the workflow only after a real YouTube or Instagram upload.
+  await saveHistory(history, {...historyEntry, theme: picked?.fromList ? topic : null, uploaded: false});
 
   console.log(
     `Generated "${ttsScript.title}" (${ttsScript.beats.length} beats, ${ttsScript.beats.reduce((n, b) => n + countWords(b.text), 0)} words, archetypes: ${historyEntry.archetypesUsed.join(', ')})`,
