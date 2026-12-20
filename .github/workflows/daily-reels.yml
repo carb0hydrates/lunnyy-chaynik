@@ -85,8 +85,29 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
 
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install Node dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci
+
+      - name: Cache Remotion headless Chromium
+        id: cache-remotion-browser
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules/.remotion
+            ~/.cache/remotion
+          key: remotion-browser-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Ensure Remotion headless Chromium (if not cached)
+        if: steps.cache-remotion-browser.outputs.cache-hit != 'true'
+        run: npx remotion browser ensure
 
       - name: Install Python TTS dependencies
         run: pip install -r requirements.txt
@@ -203,8 +224,25 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install Node dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci
+
+      - name: Cache Remotion headless Chromium
+        id: cache-remotion-browser
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules/.remotion
+            ~/.cache/remotion
+          key: remotion-browser-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Download pre-built Remotion bundle
         uses: actions/download-artifact@v4
@@ -218,7 +256,10 @@ jobs:
             libnss3 libnspr4 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \
             libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libegl1 libgles2 \
             libasound2t64 || sudo apt-get install -y -qq --no-install-recommends libasound2
-          npx remotion browser ensure
+
+      - name: Ensure Remotion headless Chromium (if not cached)
+        if: steps.cache-remotion-browser.outputs.cache-hit != 'true'
+        run: npx remotion browser ensure
 
       - name: Render chunk ${{ matrix.chunk.index }} (frames ${{ matrix.chunk.start }}-${{ matrix.chunk.end }})
         env:
@@ -230,7 +271,7 @@ jobs:
             --gl=swangle \
             --chromium-flags='{"enable-unsafe-swiftshader":true}' \
             --scale=0.5 \
-            --concurrency=2 \
+            --concurrency=3 \
             --crf=22 \
             --muted
 
