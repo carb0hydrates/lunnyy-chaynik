@@ -56,5 +56,21 @@
       "human"
     ],
     "title": "When A Rogue War-Bot Hacks The Wrong Arena Champion"
+  },
+  {
+    "timestamp": "2026-12-20T19:43:12.521Z",
+    "genre": "scp_containment",
+    "startLocation": "SchoolBasement",
+    "locationsUsed": [
+      "SchoolBasement",
+      "SCPContainmentLab",
+      "SecretSleepBunker"
+    ],
+    "archetypesUsed": [
+      "cyborg",
+      "scp_anomaly",
+      "human"
+    ],
+    "title": "Exposing The Fake Facility Director"
   }
 ]
