@@ -38,6 +38,11 @@ import {
 import {ModularSceneProps, type ModularPropSpec} from '../components/ModularSceneProps';
 import {FloatingHeadNumber} from '../components/FloatingHeadNumber';
 import {ShortsHUD, type CaptionCue, type CaptionStyle} from '../components/ShortsHUD';
+import {
+  VisualEffectsOverlay,
+  type BeatLightingSpec,
+  type InsertCardSpec,
+} from '../components/VisualEffectsOverlay';
 import {IS_FAST_RENDER} from '../config/renderMode';
 import {
   CHARACTER_PRESETS,
@@ -50,7 +55,7 @@ import {
   type HairId,
   type OutfitId,
 } from '../assets/catalog';
-import {type PoseKeyframeSpec, type PoseName} from '../animation/poses';
+import {evaluateWalkPath, type PoseKeyframeSpec, type PoseName} from '../animation/poses';
 import {
   CinematicCamera,
   ROOM_CAMERA_BOUNDS,
@@ -198,18 +203,32 @@ interface ActorBeatState {
   rotY: number;
   pose: PoseName;
   face?: FaceId;
+  faceEnd?: FaceId;
+  moveFrom?: [number, number, number];
+  moveTo?: [number, number, number];
   headNumber?: string | number;
   headNumberColor?: string;
+}
+
+interface SubShotSpec {
+  atProgress: number;
+  start: CameraShot;
+  end: CameraShot;
+  shake?: number;
 }
 
 interface BeatSpec {
   id: string;
   location: string;
   mood?: SceneMood | 'alert';
+  speaker?: string;
   camera: {
     start: CameraShot;
     end: CameraShot;
   };
+  subShots?: SubShotSpec[];
+  lighting?: BeatLightingSpec;
+  insertCard?: InsertCardSpec;
   props?: ModularPropSpec[];
   sceneProps?: ModularPropSpec[];
   actors: Record<string, ActorBeatState>;
@@ -218,6 +237,7 @@ interface BeatSpec {
 const STORYBOARD = storyboardData as unknown as {
   title: string;
   description?: string;
+  genre?: string;
   timeOfDay?: 'auto' | SceneMood | 'alert';
   captionStyle?: CaptionStyle;
   bgSeedBase?: number;
@@ -406,7 +426,14 @@ export const DynamicStoryShort: React.FC = () => {
     return (
       <AbsoluteFill style={{backgroundColor: '#000000'}}>
         <Audio src={staticFile('audio/dynamic-story.wav')} />
-        <ShortsHUD captions={CAPTIONS} captionStyle={captionStyle} />
+        <VisualEffectsOverlay
+        lighting={beat.lighting}
+        insertCard={beat.insertCard}
+        beatLocalFrame={frame - startFrame}
+        beatDuration={beatDuration}
+      />
+
+      <ShortsHUD captions={CAPTIONS} captionStyle={captionStyle} />
       </AbsoluteFill>
     );
   }
@@ -433,12 +460,44 @@ export const DynamicStoryShort: React.FC = () => {
   const beatDuration = Math.max(1, endFrame - startFrame);
   const progress = Math.max(0, Math.min(1, (frame - startFrame) / beatDuration));
 
-  // Smoothly interpolate camera & clamp interior rooms to prevent wall occlusion
-  const camStart = sanitizeCameraShot(beat.camera?.start, DEFAULT_CAMERA_SHOT);
-  const camEnd = sanitizeCameraShot(beat.camera?.end, camStart);
-  let cam = interpolateShot(camStart, camEnd, progress, {
-    easing: 'smootherstep',
-  });
+  // Smoothly interpolate camera (with optional mid-beat sub-shots) & clamp interior rooms
+  let cam: CameraShot;
+  if (Array.isArray(beat.subShots) && beat.subShots.length > 0) {
+    let activeIdx = 0;
+    for (let i = 0; i < beat.subShots.length; i++) {
+      if (progress >= (beat.subShots[i]?.atProgress ?? 0)) {
+        activeIdx = i;
+      }
+    }
+    const activeSub = beat.subShots[activeIdx];
+    const nextStart =
+      activeIdx + 1 < beat.subShots.length
+        ? (beat.subShots[activeIdx + 1]?.atProgress ?? 1)
+        : 1;
+    const subSpan = Math.max(0.05, nextStart - (activeSub.atProgress ?? 0));
+    const subProgress = Math.max(0, Math.min(1, (progress - (activeSub.atProgress ?? 0)) / subSpan));
+    const subStart = sanitizeCameraShot(activeSub.start, DEFAULT_CAMERA_SHOT);
+    const subEnd = sanitizeCameraShot(activeSub.end, subStart);
+    cam = interpolateShot(subStart, subEnd, subProgress, {easing: 'smootherstep'});
+    if (typeof activeSub.shake === 'number' && activeSub.shake > 0) {
+      const amp = activeSub.shake;
+      cam = {
+        ...cam,
+        pos: [
+          cam.pos[0] + Math.sin(frame * 1.9) * amp,
+          cam.pos[1] + Math.cos(frame * 2.3) * amp * 0.7,
+          cam.pos[2],
+        ],
+      };
+    }
+  } else {
+    const camStart = sanitizeCameraShot(beat.camera?.start, DEFAULT_CAMERA_SHOT);
+    const camEnd = sanitizeCameraShot(beat.camera?.end, camStart);
+    cam = interpolateShot(camStart, camEnd, progress, {
+      easing: 'smootherstep',
+    });
+  }
+  const isInThisTown = STORYBOARD?.genre === 'in_this_town';
   const variant = SCENE_VARIANTS[beat.location] ?? resolveSceneVariant(beat.location);
   const location: BaseLocationId = variant.baseLocation;
   const boundsKey = INTERIOR_BOUNDS_KEYS[location];
@@ -489,6 +548,16 @@ export const DynamicStoryShort: React.FC = () => {
         {location === 'ShadowForest' && <ShadowForest mood={toSkyMode(mood, 'night')} runeColor={variant.accentColor} />}
         {location === 'IndoorLoungeCorner' && <IndoorLoungeCorner alertLights={isAlert} />}
 
+        {/* === LIGHTWEIGHT 3D BEAT RIM LIGHT (in_this_town) === */}
+        {beat.lighting?.rimColor && (
+          <pointLight
+            position={[0, 4.5, -3.5]}
+            intensity={1.6}
+            distance={14}
+            color={beat.lighting.rimColor}
+          />
+        )}
+
         {/* === AI MODULAR SCENE PROPS === */}
         <ModularSceneProps props={mergedProps} />
 
@@ -511,13 +580,26 @@ export const DynamicStoryShort: React.FC = () => {
         })}
 
         {/* === MAIN CAST === */}
-        {characters.map((char) => {
+        {characters.map((char, charIdx) => {
           if (!char?.id) return null;
           const actor = beat.actors?.[char.id];
           if (!actor) return null;
-          const safePos = sanitizeVec3(actor.pos, [0, 0, 0]);
-          const safeRotY =
+          const basePos = sanitizeVec3(actor.pos, [0, 0, 0]);
+          const baseRotY =
             typeof actor.rotY === 'number' && Number.isFinite(actor.rotY) ? actor.rotY : 0;
+          let safePos = basePos;
+          let safeRotY = baseRotY;
+          if (actor.moveFrom && actor.moveTo) {
+            const fromPos = sanitizeVec3(actor.moveFrom, basePos);
+            const toPos = sanitizeVec3(actor.moveTo, basePos);
+            const walk = evaluateWalkPath(fromPos, toPos, progress, {
+              movePose: actor.pose === 'run' ? 'run' : 'walk',
+              endRotY: baseRotY,
+              fallbackRotY: baseRotY,
+            });
+            safePos = walk.position;
+            safeRotY = walk.rotY;
+          }
           const preset = char.presetId
             ? (CHARACTER_PRESETS[char.presetId] ?? getCharacterPreset(char.presetId))
             : undefined;
@@ -537,6 +619,30 @@ export const DynamicStoryShort: React.FC = () => {
           const resolvedSkin = char.skinColor ?? preset?.skinColor ?? '#F5DEC9';
           const resolvedFace = sanitizeFace(actor.face ?? preset?.face);
           const charHeightMult = char.heightScale ?? 1.0;
+
+          let headRotOffset: [number, number, number] | undefined;
+          let bodyLean: number | undefined;
+          let expressions: Array<{atFrame: number; face: FaceId}> | undefined;
+          if (isInThisTown) {
+            const speakerActor =
+              beat.speaker && beat.speaker !== char.id ? beat.actors?.[beat.speaker] : undefined;
+            const targetPos = speakerActor ? sanitizeVec3(speakerActor.pos, cam.pos) : cam.pos;
+            const worldYaw = Math.atan2(targetPos[0] - safePos[0], targetPos[2] - safePos[2]);
+            const relYaw = Math.max(-0.45, Math.min(0.45, worldYaw - safeRotY));
+            headRotOffset = [0, relYaw, 0];
+            if (actor.pose === 'angry' || actor.pose === 'point' || actor.pose === 'shocked') {
+              bodyLean = 0.1;
+            } else if (actor.pose === 'scared') {
+              bodyLean = -0.08;
+            }
+            if (actor.faceEnd) {
+              expressions = [
+                {atFrame: startFrame, face: resolvedFace},
+                {atFrame: Math.round(startFrame + beatDuration * 0.52), face: sanitizeFace(actor.faceEnd)},
+              ];
+            }
+          }
+
           return (
             <React.Fragment key={char.id}>
               <RobloxSeedCharacter
@@ -553,6 +659,10 @@ export const DynamicStoryShort: React.FC = () => {
                 accentColor={char.accentColor ?? preset?.accentColor}
                 poses={poseTimelines[char.id]}
                 face={resolvedFace}
+                expressions={expressions}
+                headRotOffset={headRotOffset}
+                bodyLean={bodyLean}
+                phaseOffset={isInThisTown ? charIdx * 1.37 : undefined}
                 position={safePos}
                 rotation={[0, safeRotY, 0]}
                 rimLight
@@ -568,6 +678,13 @@ export const DynamicStoryShort: React.FC = () => {
           );
         })}
       </ThreeCanvas>
+
+      <VisualEffectsOverlay
+        lighting={beat.lighting}
+        insertCard={beat.insertCard}
+        beatLocalFrame={frame - startFrame}
+        beatDuration={beatDuration}
+      />
 
       <ShortsHUD captions={CAPTIONS} captionStyle={captionStyle} />
     </AbsoluteFill>
