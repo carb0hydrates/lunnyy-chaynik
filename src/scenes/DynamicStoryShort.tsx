@@ -38,11 +38,6 @@ import {
 import {ModularSceneProps, type ModularPropSpec} from '../components/ModularSceneProps';
 import {FloatingHeadNumber} from '../components/FloatingHeadNumber';
 import {ShortsHUD, type CaptionCue, type CaptionStyle} from '../components/ShortsHUD';
-import {
-  VisualEffectsOverlay,
-  type BeatLightingSpec,
-  type InsertCardSpec,
-} from '../components/VisualEffectsOverlay';
 import {IS_FAST_RENDER} from '../config/renderMode';
 import {
   CHARACTER_PRESETS,
@@ -227,8 +222,6 @@ interface BeatSpec {
     end: CameraShot;
   };
   subShots?: SubShotSpec[];
-  lighting?: BeatLightingSpec;
-  insertCard?: InsertCardSpec;
   props?: ModularPropSpec[];
   sceneProps?: ModularPropSpec[];
   actors: Record<string, ActorBeatState>;
@@ -426,14 +419,7 @@ export const DynamicStoryShort: React.FC = () => {
     return (
       <AbsoluteFill style={{backgroundColor: '#000000'}}>
         <Audio src={staticFile('audio/dynamic-story.wav')} />
-        <VisualEffectsOverlay
-        lighting={beat.lighting}
-        insertCard={beat.insertCard}
-        beatLocalFrame={frame - startFrame}
-        beatDuration={beatDuration}
-      />
-
-      <ShortsHUD captions={CAPTIONS} captionStyle={captionStyle} />
+        <ShortsHUD captions={CAPTIONS} captionStyle={captionStyle} />
       </AbsoluteFill>
     );
   }
@@ -668,13 +654,6 @@ export const DynamicStoryShort: React.FC = () => {
           );
         })}
       </ThreeCanvas>
-
-      <VisualEffectsOverlay
-        lighting={beat.lighting}
-        insertCard={beat.insertCard}
-        beatLocalFrame={frame - startFrame}
-        beatDuration={beatDuration}
-      />
 
       <ShortsHUD captions={CAPTIONS} captionStyle={captionStyle} />
     </AbsoluteFill>

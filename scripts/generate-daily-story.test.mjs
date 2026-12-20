@@ -58,11 +58,10 @@ test('all themes uploaded: invent if allowed, else reuse', () => {
   assert.ok(['a', 'b'].includes(reusing.topic));
 });
 
-test('in_this_town storyboard adds subShots, lighting, walk paths, faceEnd, insertCard, anti-repeat cameras', () => {
+test('in_this_town storyboard adds subShots, walk paths, faceEnd, anti-repeat cameras (no VFX/filters)', () => {
   const sampleGen = {
     title: 'Weather Vane Rule',
     description: 'Test #shorts',
-    storyPalette: {heroColor: '#38bdf8', rivalColor: '#ef4444', worldAccent: '#f59e0b'},
     characters: [
       {id: 'mc', name: 'Kael', outfit: 'Street_Hoodie_Green', hair: 'Black_Messy_Anime'},
       {id: 'rival', name: 'Vex', outfit: 'Mayor_Tuxedo', hair: 'Bacon_Brown'},
@@ -76,16 +75,11 @@ test('in_this_town storyboard adds subShots, lighting, walk paths, faceEnd, inse
         sfx: 'boom',
         location: 'RobloxTown_Day',
         mood: 'day',
-        grade: 'warm',
-        rimColor: '#38bdf8',
-        flash: true,
-        speedLines: false,
         cameraPreset: 'establishingWide',
         cutToCamera: 'closeUpCenter',
         mcSlot: 'center', mcPose: 'walk', mcMove: 'approachCenter', mcFace: 'neutral', mcFaceEnd: 'shocked',
         rivalSlot: 'right', rivalPose: 'crossedArms', rivalFace: 'smug',
         allySlot: 'left', allyPose: 'idle', allyFace: 'ohMy',
-        insertCard: {type: 'sign', title: 'TOWN RULE #1', body: 'Never lie under the vane', accentColor: '#f59e0b'},
       },
       {
         scene: 'climax',
@@ -94,8 +88,6 @@ test('in_this_town storyboard adds subShots, lighting, walk paths, faceEnd, inse
         sfx: 'alarm',
         location: 'SchoolExterior_Sunset',
         mood: 'alert',
-        grade: 'alarm_red',
-        rimColor: '#ef4444',
         cameraPreset: 'establishingWide', // same as beat 1 -> anti-repeat must rotate
         mcSlot: 'left', mcPose: 'point', mcFace: 'angry',
         rivalSlot: 'center', rivalPose: 'angry', rivalFace: 'angry',
@@ -105,22 +97,20 @@ test('in_this_town storyboard adds subShots, lighting, walk paths, faceEnd, inse
   };
 
   const out = buildFilesFromGenerated(sampleGen, town, 'RobloxTown_Day', {});
-  assert.deepEqual(out.storyboard.storyPalette, {heroColor: '#38bdf8', rivalColor: '#ef4444', worldAccent: '#f59e0b'});
+  assert.equal(out.storyboard.storyPalette, undefined);
   assert.equal(out.storyboard.beats.length, 2);
 
   const b1 = out.storyboard.beats[0];
   assert.equal(b1.subShots.length, 2);
   assert.equal(b1.subShots[0].atProgress, 0);
   assert.equal(b1.subShots[1].atProgress, 0.54);
-  assert.deepEqual(b1.lighting, {grade: 'warm', rimColor: '#38bdf8', flash: true, speedLines: false});
-  assert.equal(b1.insertCard.type, 'sign');
+  assert.equal(b1.lighting, undefined);
+  assert.equal(b1.insertCard, undefined);
   assert.ok(Array.isArray(b1.actors.mc.moveFrom) && Array.isArray(b1.actors.mc.moveTo));
   assert.equal(b1.actors.mc.faceEnd, 'shocked');
 
   const b2 = out.storyboard.beats[1];
   assert.notDeepEqual(b2.camera, b1.camera, 'anti-repeat must rotate away from repeated establishingWide');
-  assert.equal(b2.lighting.grade, 'alarm_red');
-  assert.equal(b2.lighting.flash, true);
 });
 
 test('non-in_this_town genres stay untouched (no subShots, lighting, insertCard, moveFrom, faceEnd)', () => {

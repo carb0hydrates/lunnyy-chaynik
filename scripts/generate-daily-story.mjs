@@ -418,8 +418,6 @@ function sanitizeHex(v, fallback) {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : fallback;
 }
 
-const VALID_GRADES = ['warm', 'warm_amber', 'cold_night', 'alarm_red', 'sepia', 'bw_memory', 'teal', 'neutral'];
-const VALID_INSERT_TYPES = ['phone_chat', 'newspaper', 'note', 'clock', 'sign', 'polaroid'];
 const VALID_MOVES = ['enterLeft', 'enterRight', 'approachCenter', 'stepBack', 'pace', 'none'];
 
 function sanitizeSceneProps(rawProps, allowMidground = false) {
@@ -459,50 +457,6 @@ function sanitizeSceneProps(rawProps, allowMidground = false) {
         color: sanitizeHex(p.color, '#38bdf8'),
       };
     });
-}
-
-function sanitizeInsertCard(raw) {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const type = typeof raw.type === 'string' && VALID_INSERT_TYPES.includes(raw.type) ? raw.type : null;
-  if (!type) return undefined;
-  const title = sanitizeText(raw.title, '').slice(0, 40);
-  const body = sanitizeText(raw.body, '').slice(0, 90);
-  if (!title && !body) return undefined;
-  return {
-    type,
-    title: title || type.toUpperCase(),
-    body: body || title,
-    accentColor: sanitizeHex(raw.accentColor, '#facc15'),
-  };
-}
-
-function sanitizeLighting(rawBeat, palette, sfx) {
-  const grade =
-    typeof rawBeat?.grade === 'string' && VALID_GRADES.includes(rawBeat.grade)
-      ? rawBeat.grade
-      : rawBeat?.mood === 'night'
-        ? 'cold_night'
-        : rawBeat?.mood === 'alert'
-          ? 'alarm_red'
-          : rawBeat?.mood === 'sunset'
-            ? 'warm_amber'
-            : 'warm';
-  const defaultRim =
-    grade === 'alarm_red'
-      ? '#ef4444'
-      : grade === 'cold_night'
-        ? palette?.rivalColor || '#38bdf8'
-        : palette?.heroColor || '#fde68a';
-  const rimColor = sanitizeHex(rawBeat?.rimColor, defaultRim);
-  const flash =
-    typeof rawBeat?.flash === 'boolean'
-      ? rawBeat.flash
-      : ['boom', 'alarm', 'siren_full'].includes(sfx);
-  const speedLines =
-    typeof rawBeat?.speedLines === 'boolean'
-      ? rawBeat.speedLines
-      : rawBeat?.scene === 'twist' || rawBeat?.mcPose === 'run';
-  return {grade, rimColor, flash, speedLines};
 }
 
 function repairJsonText(text) {
@@ -834,8 +788,7 @@ ${recentSummary || '(none yet)'}
    - ${genre.arcRule}
    - Simple, punchy spoken English teens say out loud. NO Unicode emojis anywhere.
 
-2. VISUAL IDENTITY & COLOR PALETTE (1-OF-1 STORY LOOK):
-   - Define a "storyPalette": {"heroColor": "#hex", "rivalColor": "#hex", "worldAccent": "#hex"} and reuse those colors across trims, rim lights, props, and insert cards.
+2. CHARACTERS & LOCATIONS:
    - Define ${charIdsDesc}. Each character MUST have "archetype": "human", distinct "outfit" (${VALID_OUTFITS.join(', ')}), "hair" (${VALID_HAIRS.join(', ')}), optional "hatPath" (${VALID_HATS.slice(0, 14).join(', ')}), and "heightScale" (0.92 to 1.08). The hero ("mc") keeps ONE outfit all video.
    - ${startLocRule} Use 2 to 4 fitting locations across the story, returning to Beat 1's landmark in the Finale.
    - Use ONLY these location IDs: ${availableLocations.join(', ')}.
@@ -853,26 +806,14 @@ ${recentSummary || '(none yet)'}
    - For reaction/reveal beats, set "<role>FaceEnd" (e.g. "mcFaceEnd", "rivalFaceEnd") to a second face from VALID_FACES that triggers mid-beat when the camera cuts.
    - Valid poses: ${VALID_POSES.join(', ')}. Valid faces: ${VALID_FACES.join(', ')}. Valid sfx: ${VALID_SFX.join(', ')}.
 
-5. LIGHTING, MOOD & VISUAL EFFECTS (PER BEAT):
+5. MOOD & 3D PROPS:
    - ${moodRule}
-   - Every beat MUST include:
-     - "grade": one of ${VALID_GRADES.join(', ')} (warm/warm_amber for safe/home, cold_night for mystery/night, alarm_red for danger/climax, sepia/bw_memory for flashbacks, teal for eerie)
-     - "rimColor": "#hex" (match heroColor, rivalColor, or "#ef4444" for alarm)
-     - "flash": true ONLY on major reveals, shocks, or twist cuts (3-frame white flash)
-     - "speedLines": true ONLY on running, shock, or climax impact beats.
-   - Progress lighting across the story (e.g. warm day -> golden sunset -> cold night -> red alarm climax -> warm/ironic finale).
-
-6. PROPS & READABLE IN-WORLD INSERT CARDS (1-TO-1 NOUN VISUALS):
-   - Whenever a beat names a key readable or concrete object (text message, clock time, newspaper, rule sign, note, clue, photo), include:
-     "insertCard": {"type": "phone_chat"|"newspaper"|"note"|"clock"|"sign"|"polaroid", "title": "short header", "body": "2-8 word readable text", "accentColor": "#hex"}
-   - Include 2 to 5 insertCards across the story so key nouns appear on screen when spoken.
-   - Also include 1 to 2 visible mid-ground 3D "sceneProps" from: ${VALID_MODULAR_PROPS.join(', ')}.
+   - Include 1 to 2 visible mid-ground 3D "sceneProps" from: ${VALID_MODULAR_PROPS.join(', ')}.
 
 Return ONLY valid JSON matching this structure (no markdown fences):
 {
   "title": "Short punchy title under 70 chars",
   "description": "1-2 sentence caption with #roblox #robloxstory #shorts",
-  "storyPalette": {"heroColor": "#38bdf8", "rivalColor": "#ef4444", "worldAccent": "#f59e0b"},
   "sceneProps": [
     {"type": "bulletin_board", "position": [-2.8, 0, -3.6], "scale": 1.0, "color": "#f59e0b"}
   ],
@@ -890,10 +831,6 @@ Return ONLY valid JSON matching this structure (no markdown fences):
       "sfx": "boom",
       "location": "${startLocation}",
       "mood": "${timeOfDay === 'auto' ? 'day' : timeOfDay === 'morning' ? 'day' : timeOfDay}",
-      "grade": "warm",
-      "rimColor": "#38bdf8",
-      "flash": false,
-      "speedLines": false,
       "cameraPreset": "establishingWide",
       "cutToCamera": "closeUpCenter",
       "shake": false,
@@ -1345,14 +1282,6 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
   }));
 
   const isInThisTown = genre?.id === 'in_this_town';
-  const storyPalette = isInThisTown
-    ? {
-        heroColor: sanitizeHex(gen.storyPalette?.heroColor, '#38bdf8'),
-        rivalColor: sanitizeHex(gen.storyPalette?.rivalColor, '#ef4444'),
-        worldAccent: sanitizeHex(gen.storyPalette?.worldAccent, '#f59e0b'),
-      }
-    : undefined;
-
   const topSceneProps = sanitizeSceneProps(gen.sceneProps, isInThisTown);
   const locationsUsed = new Set();
   const hasAlly = characterCount >= 3;
@@ -1495,9 +1424,6 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
     if (isInThisTown) {
       beatEntry.speaker = speaker;
       beatEntry.subShots = subShots;
-      beatEntry.lighting = sanitizeLighting({...b, mood: resolvedMood}, storyPalette, ttsBeats[ttsBeats.length - 1].sfx);
-      const insertCard = sanitizeInsertCard(b.insertCard);
-      if (insertCard) beatEntry.insertCard = insertCard;
     }
     storyboardBeats.push(beatEntry);
   });
@@ -1525,7 +1451,6 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
       storyTone,
       cameraStyle,
       bgSeedBase,
-      ...(storyPalette ? {storyPalette} : {}),
       sceneProps: topSceneProps,
       characters,
       beats: storyboardBeats,
