@@ -486,8 +486,14 @@ const AUTO_MAX_SECONDS = 150;
 const DEFAULT_WORDS_PER_SECOND = 4.6;
 const WORDS_PER_BEAT = 20;
 
-function resolveTargetSeconds(raw) {
+export function resolveTargetSeconds(raw, genre) {
   const value = (raw || 'auto').trim().toLowerCase();
+  if (genre?.autoSeconds) {
+    const [lo, hi] = genre.autoSeconds;
+    const typed = PRESET_SECONDS[value] ?? (/^\d+$/.test(value) ? Number(value) : NaN);
+    if (typed >= lo && typed <= hi) return typed;
+    return lo + Math.floor(Math.random() * (hi - lo + 1));
+  }
   if (PRESET_SECONDS[value]) return PRESET_SECONDS[value];
   if (/^\d+$/.test(value)) {
     const n = Number(value);
@@ -725,8 +731,8 @@ DO NOT REPEAT THESE RECENT VIDEOS (make the plot, characters, locations, and vis
 ${recentSummary || '(none yet)'}
 
 STRICT RULES:
-1. Beat 1 ("hook_1") MUST be < 12 words, dropping straight into action/conflict or a cheeky PG-13 Instagram-safe hook. Start Beat 1 in "${startLocation}" with cameraPreset "${startCamera}". NO slow "In this town..." setups.
-2. Main Character ("mc") MUST be confident, composed, clever, or overpowered (smug, crossedArms, yeah, calmSmile) who outsmarts or dominates the rival/villain.
+1. ${genre.hookRule || 'Beat 1 ("hook_1") MUST be < 12 words, dropping straight into action/conflict or a cheeky PG-13 Instagram-safe hook. NO slow "In this town..." setups.'} Start Beat 1 in "${startLocation}" with cameraPreset "${startCamera}".
+2. ${genre.mcRule || 'Main Character ("mc") MUST be confident, composed, clever, or overpowered (smug, crossedArms, yeah, calmSmile) who outsmarts or dominates the rival/villain.'}
 3. SIMPLE, EASY ENGLISH ONLY: Short, punchy words teens say out loud. NO complex formal vocabulary.
 4. HUMAN CHARACTER DESIGN:
    - Define ${charIdsDesc}.
@@ -735,8 +741,8 @@ STRICT RULES:
    - You may include "sceneProps" at the top level or per beat (1 to 3 props) from: ${VALID_MODULAR_PROPS.join(', ')}, placed on the sides/background (e.g. [-4.8, 0, -5.4] or [4.8, 0, -5.4]) with a hex "color".
    - If the story involves a counter, score, or timer above characters' heads, include optional per-beat "mcHeadNumber", "rivalHeadNumber", "allyHeadNumber" (short string/number <= 8 chars) and optional hex color.
 6. NO Unicode emojis anywhere. Clean English dialogue & narration only.
-7. DURATION & PACING (${durationConfig.label}): Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling roughly ${durationConfig.minWordsPrompt} to ${durationConfig.maxWordsPrompt} words across all beats. Each beat must be 18 to 22 words of dialogue or narration (beat 1 is the exception: under 12 words). Short beats make the video too short.
-8. Build a crisp 5-part arc across 2 to 4 different locations: Hook -> Escalation -> Twist -> Confrontation -> Payoff (${endingStyle} ending).
+7. DURATION & PACING (${durationConfig.label}): Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling roughly ${durationConfig.minWordsPrompt} to ${durationConfig.maxWordsPrompt} words across all beats. Each beat must be 18 to 22 words of dialogue or narration (beat 1 is the exception: ${genre.beat1Max ? `${genre.beat1Max} words or fewer` : 'under 12 words'}). Short beats make the video too short.
+8. ${genre.arcRule || `Build a crisp 5-part arc across 2 to 4 different locations: Hook -> Escalation -> Twist -> Confrontation -> Payoff (${endingStyle} ending).`}
 9. ${moodRule}
 10. Use ONLY these location IDs: ${availableLocations.join(', ')}.
 11. Use ONLY these camera presets per beat: "establishingWide", "centerMedium", "leftMedium", "rightMedium". (Whenever a character speaks, frame that character's slot!)
@@ -1202,8 +1208,13 @@ async function main() {
   const options = resolveRuntimeOptions();
   options.chosenPresets = selectCharacterPresets(history, options.characterCount);
   options.wordsPerSecond = paceFor(history, options.voiceStyle);
-  options.durationConfig = durationConfigFor(options.targetSeconds, options.wordsPerSecond);
   const {genre, startLocation} = selectGenreAndStart(history);
+  // Length is resolved again once the genre is known, so genres with their own range get it.
+  if (genre.autoSeconds) {
+    options.targetSeconds = resolveTargetSeconds(process.env.DURATION_PRESET, genre);
+    options.durationPreset = `${options.targetSeconds}s`;
+  }
+  options.durationConfig = durationConfigFor(options.targetSeconds, options.wordsPerSecond);
   const customTopic = process.env.CUSTOM_TOPIC?.trim();
   const picked = customTopic ? null : pickTheme(genre, history);
   const topic = customTopic || picked.topic;
