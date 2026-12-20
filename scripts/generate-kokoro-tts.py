@@ -17,7 +17,7 @@ PUBLIC_DIR = ROOT / "public"
 PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
 
 SR = 24000
-FPS = 30
+FPS = 24
 
 # Signature Roblox Shorts voice profile:
 # Kokoro am_adam + strong tasteful helium/Alvin pitch shift (+5.2 semitones) & snappy pacing!
@@ -250,8 +250,10 @@ def main():
     parser.add_argument("--base-speed", type=float, default=None)
     parser.add_argument("--pitch-factor", type=float, default=None)
     parser.add_argument("--no-bgm", action="store_true", help="Skip synthetic BGM so external song can be mixed in Remotion")
+    parser.add_argument("--fps", type=int, default=FPS, help="Video frames per second for cue timings (default 24)")
     parser.add_argument("--min-seconds", type=float, default=60.0, help="Fail if the speech is shorter than this (no silence padding)")
     args = parser.parse_args()
+    fps = args.fps if args.fps and args.fps > 0 else FPS
 
     voice_style, preset = resolve_voice_style(args.voice_style)
     voice_name = args.voice if args.voice is not None else preset["voice"]
@@ -313,8 +315,8 @@ def main():
             "scene": beat.get("scene", "main"),
             "speaker": beat.get("speaker", "narrator"),
             "text": beat_text,
-            "startFrame": int(round((start_sample / SR) * FPS)),
-            "endFrame": int(round((end_sample / SR) * FPS)),
+            "startFrame": int(round((start_sample / SR) * fps)),
+            "endFrame": int(round((end_sample / SR) * fps)),
             "startSec": round(start_sample / SR, 3),
             "endSec": round(end_sample / SR, 3),
         })
@@ -328,8 +330,8 @@ def main():
         sub_cursor = start_sample
         for c_idx, (chunk, w) in enumerate(zip(chunks, weights)):
             dur_s = int(round((w / total_w) * len(shifted))) if c_idx < len(chunks) - 1 else (end_sample - sub_cursor)
-            c_start_f = int(round((sub_cursor / SR) * FPS))
-            c_end_f = max(c_start_f + 2, int(round(((sub_cursor + dur_s) / SR) * FPS)))
+            c_start_f = int(round((sub_cursor / SR) * fps))
+            c_end_f = max(c_start_f + 2, int(round(((sub_cursor + dur_s) / SR) * fps)))
             clean_alpha = re.sub(r"[^A-Za-z]", "", chunk)
             captions.append({
                 "text": chunk,
@@ -353,7 +355,7 @@ def main():
     speech_sec = total_sec - tail_samples / SR
     word_count = sum(len(str(b.get("text", "")).split()) for b in beats)
     record_pace(raw_cfg.get("title", "") if isinstance(raw_cfg, dict) else "", word_count, speech_sec, args.voice_style)
-    duration_in_frames = int(math.ceil(total_sec * FPS))
+    duration_in_frames = int(math.ceil(total_sec * fps))
 
     climax_bt = next((b for b in beat_timings if b["scene"] == "climax"), beat_timings[len(beat_timings) // 2])
     finale_bt = next((b for b in beat_timings if b["scene"] == "finale"), beat_timings[-1])
@@ -373,7 +375,7 @@ def main():
     sf.write(str(out_wav), mix, SR, subtype="PCM_16")
 
     cues = {
-        "fps": FPS,
+        "fps": fps,
         "sampleRate": SR,
         "durationInSeconds": round(total_sec, 3),
         "durationInFrames": duration_in_frames,
@@ -388,7 +390,7 @@ def main():
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(cues, indent=2), encoding="utf-8")
 
-    print(f"Generated {out_wav} ({total_sec:.2f}s = {duration_in_frames} frames @ {FPS}fps)")
+    print(f"Generated {out_wav} ({total_sec:.2f}s = {duration_in_frames} frames @ {fps}fps)")
     print(f"Captions: {len(captions)} chunks across {len(beat_timings)} beats")
 
 

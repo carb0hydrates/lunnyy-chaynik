@@ -54,6 +54,7 @@ import {
 import {
   DynamicStoryShort,
   DYNAMIC_STORY_DURATION,
+  DYNAMIC_STORY_FPS,
 } from './scenes/DynamicStoryShort';
 import {
   SerializedSagaShort,
@@ -227,7 +228,7 @@ export const RemotionRoot: React.FC = () => {
         id="DynamicStoryShort"
         component={DynamicStoryShort}
         durationInFrames={DYNAMIC_STORY_DURATION}
-        fps={30}
+        fps={DYNAMIC_STORY_FPS}
         width={1080}
         height={1920}
       />

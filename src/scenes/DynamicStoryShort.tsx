@@ -65,6 +65,9 @@ const rawDuration = Number(cuesData?.durationInFrames);
 export const DYNAMIC_STORY_DURATION =
   (Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 540) +
   HOLD_END_FRAMES;
+const rawFps = Number(cuesData?.fps);
+export const DYNAMIC_STORY_FPS =
+  Number.isFinite(rawFps) && rawFps > 0 ? Math.round(rawFps) : 24;
 
 const CAPTIONS = (Array.isArray(cuesData?.captions) ? cuesData.captions : []) as CaptionCue[];
 const TIMINGS = Array.isArray(cuesData?.beatTimings) ? cuesData.beatTimings : [];
