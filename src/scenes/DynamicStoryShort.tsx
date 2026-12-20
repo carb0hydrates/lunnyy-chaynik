@@ -608,6 +608,25 @@ export const DynamicStoryShort: React.FC = () => {
     cam = clampCameraShot(cam, {...ROOM_CAMERA_BOUNDS[boundsKey], margin: 0.45});
   }
 
+  // Shot-constant reference camera midpoint so sightline clearance & prop visibility
+  // NEVER toggle mid-shot (eliminates 1-frame teleports, vanishes, and micro-cut strobes).
+  const shotRefStart = activeSubShot
+    ? sanitizeCameraShot(activeSubShot.start, cam)
+    : sanitizeCameraShot(beat.camera?.start, cam);
+  const shotRefEnd = activeSubShot
+    ? sanitizeCameraShot(activeSubShot.end, shotRefStart)
+    : sanitizeCameraShot(beat.camera?.end, shotRefStart);
+  const shotRefPos: [number, number, number] = [
+    (shotRefStart.pos[0] + shotRefEnd.pos[0]) * 0.5,
+    (shotRefStart.pos[1] + shotRefEnd.pos[1]) * 0.5,
+    (shotRefStart.pos[2] + shotRefEnd.pos[2]) * 0.5,
+  ];
+  const shotRefLookAt: [number, number, number] = [
+    (shotRefStart.lookAt[0] + shotRefEnd.lookAt[0]) * 0.5,
+    (shotRefStart.lookAt[1] + shotRefEnd.lookAt[1]) * 0.5,
+    (shotRefStart.lookAt[2] + shotRefEnd.lookAt[2]) * 0.5,
+  ];
+
   const rawBgSlots = BG_SLOTS_BY_LOCATION[location] ?? BG_SLOTS_BY_LOCATION.RobloxTown;
   const bgSlots = IS_FAST_RENDER ? rawBgSlots.slice(0, 2) : rawBgSlots;
   const storyboardTimeOfDay = STORYBOARD?.timeOfDay;
@@ -629,7 +648,7 @@ export const DynamicStoryShort: React.FC = () => {
     ? rawMergedProps.filter((p) => {
         if (p.id && activeSubShot?.focusTarget === p.id) return true;
         const pos = sanitizeVec3(p.position, [0, 0, 0]);
-        const los = pointToSegmentDistXZ(pos, cam.pos, cam.lookAt);
+        const los = pointToSegmentDistXZ(pos, shotRefPos, shotRefLookAt);
         return !(los.u > 0.05 && los.u < 0.92 && los.dist < 1.25);
       })
     : rawMergedProps;
@@ -686,7 +705,7 @@ export const DynamicStoryShort: React.FC = () => {
         {/* === SEEDED BACKGROUND CHARACTERS (3-5 per scene) === */}
         {bgSlots.map((slot, idx) => {
           if (isInThisTown) {
-            const los = pointToSegmentDistXZ(slot.pos, cam.pos, cam.lookAt);
+            const los = pointToSegmentDistXZ(slot.pos, shotRefPos, shotRefLookAt);
             const clearDist = isMacroInsert ? 1.5 : 1.35;
             if (los.u > 0.02 && los.u < 0.98 && los.dist < clearDist) return null;
           }
@@ -754,7 +773,7 @@ export const DynamicStoryShort: React.FC = () => {
           let bodyLean: number | undefined;
           let expressions: Array<{atFrame: number; face: FaceId}> | undefined;
           if (isInThisTown) {
-            const los = pointToSegmentDistXZ(safePos, cam.pos, cam.lookAt);
+            const los = pointToSegmentDistXZ(safePos, shotRefPos, shotRefLookAt);
             if (isMacroInsert) {
               if (los.u > 0.02 && los.u < 0.98 && los.dist < 1.5) return null;
             } else if (char.id !== activeSubShot?.focusTarget && los.u > 0.04 && los.u < 0.96 && los.dist < 1.35) {
@@ -789,11 +808,17 @@ export const DynamicStoryShort: React.FC = () => {
               activeSubShot?.eyelineTarget ??
               (beat.speaker && beat.speaker !== char.id ? beat.speaker : null);
 
-            // Face-to-face partner body turning when stationary
+            // Face-to-face partner body turning when stationary, clamped to front hemisphere (<= 45 deg from camera)
             if (!(actor.moveFrom && actor.moveTo) && targetKey && targetKey !== char.id && beat.actors?.[targetKey]) {
               const partnerPos = sanitizeVec3(beat.actors[targetKey].pos, basePos);
               const partnerYaw = Math.atan2(partnerPos[0] - safePos[0], partnerPos[2] - safePos[2]);
               safeRotY = safeRotY + wrapAngleRad(partnerYaw - safeRotY) * 0.6;
+            }
+            const refCamYaw = Math.atan2(shotRefPos[0] - safePos[0], shotRefPos[2] - safePos[2]);
+            const deltaFromCam = wrapAngleRad(safeRotY - refCamYaw);
+            const MAX_FRONT_TURN_RAD = 0.78; // ~45 deg — never show back of head
+            if (Math.abs(deltaFromCam) > MAX_FRONT_TURN_RAD) {
+              safeRotY = refCamYaw + (deltaFromCam >= 0 ? MAX_FRONT_TURN_RAD : -MAX_FRONT_TURN_RAD);
             }
 
             // Intra-shot 2-keyframe pose progression inside each sub-shot

@@ -1350,6 +1350,45 @@ function sanitizeCharacterDef(raw, fallbackId, fallbackName, defaultShades = fal
   };
 }
 
+export function inferAudioDirecting(text, heroProps = []) {
+  const lower = String(text || '').toLowerCase();
+  let pose = null;
+  if (/\b(run|ran|running|chase|chased|flee|fled|rush|rushed)\b/.test(lower)) pose = 'run';
+  else if (/\b(sneak|sneaked|tiptoe|crept|creep)\b/.test(lower)) pose = 'crouch';
+  else if (/\b(point|pointed|accuse|accused|shout|shouted|yell|yelled|warn|warned)\b/.test(lower)) pose = 'point';
+  else if (/\b(paint|painted|draw|drew|sketch|sketched)\b/.test(lower)) pose = 'paint';
+  else if (/\b(hold|held|lift|lifted|wave|waved|show|showed|grab|grabbed)\b/.test(lower)) pose = 'holdUp';
+  else if (/\b(peek|peeked|spy|spied|watch|watched)\b/.test(lower)) pose = 'peek';
+  else if (/\b(laugh|laughed|chuckle|chuckled|grin|grinned)\b/.test(lower)) pose = 'laugh';
+  else if (/\b(gasp|gasped|freeze|froze|shock|shocked|horrif)\b/.test(lower)) pose = 'shocked';
+
+  let heldProp = null;
+  if (/\b(flashlight|torch)\b/.test(lower)) heldProp = 'flashlight';
+  else if (/\b(key|keys)\b/.test(lower)) heldProp = 'key';
+  else if (/\b(note|receipt|paper|letter|charter|slip)\b/.test(lower)) heldProp = 'note';
+  else if (/\b(corkboard|board|bulletin)\b/.test(lower)) heldProp = 'corkboard';
+  else if (/\b(lock|chain|box|ballot)\b/.test(lower)) heldProp = 'lock';
+  else if (/\b(brush|paint)\b/.test(lower)) heldProp = 'brush';
+
+  let matchedProp = null;
+  if (Array.isArray(heroProps) && heroProps.length > 0) {
+    for (const hp of heroProps) {
+      const tokens = [
+        ...(String(hp.type || '').split('_')),
+        ...((Array.isArray(hp.insertText) ? hp.insertText.join(' ') : '').toLowerCase().split(/[^a-z0-9]+/)),
+      ].filter((t) => t.length >= 4);
+      if (tokens.some((tok) => lower.includes(tok))) {
+        matchedProp = hp;
+        break;
+      }
+    }
+    if (!matchedProp && /\b(ballot|lock|plaque|note|easel|canvas|portrait|newspaper|board)\b/.test(lower)) {
+      matchedProp = heroProps[0];
+    }
+  }
+  return {pose, heldProp, matchedProp};
+}
+
 export function buildFilesFromGenerated(gen, genre, startLocation, options = {}) {
   if (!gen || typeof gen !== 'object' || Array.isArray(gen)) {
     throw new Error('Generated story payload is not a JSON object');
@@ -1668,6 +1707,28 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
         ];
       }
 
+      const audioCue = inferAudioDirecting(b._sanitizedText, heroProps);
+      if (
+        audioCue.matchedProp &&
+        subShots.length >= 2 &&
+        !subShots.some((s) => s.cameraPreset === 'macroPropInsert')
+      ) {
+        const propCam = computeTargetCamera({
+          propPos: audioCue.matchedProp.position,
+          cameraPreset: 'macroPropInsert',
+          roomBounds: preset.roomBounds || null,
+          locationId: locId,
+        });
+        subShots[1] = {
+          ...subShots[1],
+          cameraPreset: 'macroPropInsert',
+          focusTarget: audioCue.matchedProp.id,
+          eyelineTarget: 'prop',
+          start: propCam.start,
+          end: propCam.end,
+        };
+      }
+
       camKey = subShots[0].cameraPreset;
       cam = {start: subShots[0].start, end: subShots[0].end};
     }
@@ -1720,6 +1781,14 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
         const rawHeldProp = b[`${role}HeldProp`];
         if (typeof rawHeldProp === 'string' && VALID_HELD_PROPS.includes(rawHeldProp)) {
           baseActor.heldProp = rawHeldProp;
+        } else if (role === (speaker !== 'narrator' ? speaker : 'mc')) {
+          const cue = inferAudioDirecting(b._sanitizedText, heroProps);
+          if (cue.heldProp && VALID_HELD_PROPS.includes(cue.heldProp)) {
+            baseActor.heldProp = cue.heldProp;
+          }
+          if (baseActor.pose === 'idle' && cue.pose && VALID_POSES.includes(cue.pose)) {
+            baseActor.pose = cue.pose;
+          }
         }
         baseActor.eyelineTarget = sanitizeEyelineTarget(b[`${role}EyelineTarget`], validActorIds, role);
       }

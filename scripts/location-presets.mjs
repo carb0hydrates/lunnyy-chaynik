@@ -889,12 +889,17 @@ export function computeTargetCamera({
 } = {}) {
   const round2 = (n) => Math.round(n * 100) / 100;
   const isClassroom = String(locationId || '').startsWith('SchoolClassroom');
+  const isHallway = String(locationId || '').startsWith('SchoolHallway');
   const clampWithLocation = (pos) => {
     let [x, y, z] = clampToRoomBounds(pos, roomBounds);
     if (isClassroom) {
       // Keep camera in the open front teaching aisle so blue student chair backs never occlude the frame.
       z = Math.min(-2.2, z);
       y = Math.max(2.15, y);
+    }
+    if (isHallway) {
+      // Keep camera in the center aisle clear of side lockers.
+      x = Math.max(-2.2, Math.min(2.2, x));
     }
     return [round2(x), round2(y), round2(z)];
   };
@@ -916,8 +921,8 @@ export function computeTargetCamera({
   if (isPropShot) {
     // Pulled-back readable insert so the full 3D prop and text sit cleanly in the upper 60% with zero clipping.
     const aimY = round2(ty <= 0.5 ? ty + 1.25 : ty);
-    const startPos = clampWithLocation([tx + 0.18, aimY + 0.2, tz + 3.5]);
-    const endPos = clampWithLocation([tx - 0.18, aimY + 0.18, tz + 3.0]);
+    const startPos = clampWithLocation([tx + 0.18, aimY + 0.25, tz + 3.6]);
+    const endPos = clampWithLocation([tx - 0.18, aimY + 0.22, tz + 3.1]);
     return {
       start: {pos: startPos, lookAt: [round2(tx), aimY, round2(tz)], fov: 44},
       end: {pos: endPos, lookAt: [round2(tx), round2(aimY + 0.02), round2(tz)], fov: 42},
@@ -950,11 +955,12 @@ export function computeTargetCamera({
   const rig = PRESET_RIGS[cameraPreset] || PRESET_RIGS.centerMedium;
   const makePos = ([dist, lat, cy]) => {
     // Guarantee forward hemisphere: forward component is strictly >= 0.55 * dist
-    const fDist = Math.max(dist * 0.75, Math.sqrt(Math.max(0.25, dist * dist - lat * lat * 0.45)));
+    const safeLat = isHallway ? Math.max(-0.65, Math.min(0.65, lat)) : lat;
+    const fDist = Math.max(dist * 0.75, Math.sqrt(Math.max(0.25, dist * dist - safeLat * safeLat * 0.45)));
     return clampWithLocation([
-      tx + fwdX * fDist + rightX * lat,
+      tx + fwdX * fDist + rightX * safeLat,
       ty + cy,
-      tz + fwdZ * fDist + rightZ * lat,
+      tz + fwdZ * fDist + rightZ * safeLat,
     ]);
   };
 

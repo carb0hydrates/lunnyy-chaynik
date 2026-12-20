@@ -6,6 +6,7 @@ import {
   VALID_HELD_PROPS,
   buildFilesFromGenerated,
   generateWithLengthRetry,
+  inferAudioDirecting,
   pickTheme,
   resolveTargetSeconds,
 } from './generate-daily-story.mjs';
@@ -375,4 +376,25 @@ test('in_this_town enforces >= 3 distinct locations across a 16-beat single-loca
   assert.ok(uniqueLocs.size >= 3, `Expected >= 3 distinct locations, got ${uniqueLocs.size}: ${[...uniqueLocs].join(', ')}`);
   assert.equal(out.storyboard.beats[0].location, 'RobloxTown_Day');
   assert.equal(out.storyboard.beats[15].location, 'RobloxTown_Day');
+});
+
+test('inferAudioDirecting binds spoken verbs/nouns and SchoolHallway clamps camera away from lockers', () => {
+  const cue = inferAudioDirecting('He shouted and pointed while grabbing the flashlight by the ballot box!', [
+    {id: 'hp_1', type: 'giant_lock', position: [0, 0, -2.5], insertText: ['BALLOT BOX']},
+  ]);
+  assert.equal(cue.pose, 'point');
+  assert.equal(cue.heldProp, 'flashlight');
+  assert.equal(cue.matchedProp?.id, 'hp_1');
+
+  for (const preset of CINEMATIC_CAMERA_KEYS) {
+    const cam = computeTargetCamera({
+      slotPos: [0, 0, -2],
+      propPos: preset === 'macroPropInsert' ? [0, 0, -2] : undefined,
+      cameraPreset: preset,
+      roomBounds: {minX: -4.5, maxX: 4.5, minY: 0.8, maxY: 6.6, minZ: -24.8, maxZ: 19.0},
+      locationId: 'SchoolHallway_Day',
+    });
+    assert.ok(Math.abs(cam.start.pos[0]) <= 2.2, `${preset}.start x=${cam.start.pos[0]} too close to lockers`);
+    assert.ok(Math.abs(cam.end.pos[0]) <= 2.2, `${preset}.end x=${cam.end.pos[0]} too close to lockers`);
+  }
 });
