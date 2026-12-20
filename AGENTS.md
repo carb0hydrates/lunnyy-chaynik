@@ -8,6 +8,7 @@ This repository is a modular **9:16 (`1080x1920 @ 30fps`, length follows the voi
 - **Hard Production Rules**:
   - **NO floating cards, head badges, UI popups, or Unicode emojis** — render ONLY clean word-by-word captions (`<ShortsHUD />`).
   - **Direct 0-second hook (ages 13–18)**: Beat 1 MUST open immediately in conflict, action, or a punchy **`< 12`-word** hook—**no slow `'In this town...'` / `'In this world...'` setup** when direct tension hits harder. Keep PG-13 `'naughty-lite'` cheeky/juicy clickbait hooks completely Instagram-safe.
+  - **Genre exception (`in_this_town` only)**: Beat 1 may open "In this town/world/city," or "In our town," (16 words or fewer) followed by a world-and-rules section, and the MC is a normal kid who wins with brains. See `SKILL.md`. All other genres keep the rules above.
   - **Strong Main Character (MC)**: Default the MC to confident, composed, clever, or overpowered (`smug`, `crossedArms`, `yeah`, `calmSmile`) who outsmarts/dominates rivals, bullies, or strict authorities—avoid weak or panicking MCs unless required by a brief twist.
   - **Fast ADHD editing**: cut shots every **3–5 seconds** (`90–150` frames) with constant visual action/motion.
   - **Active-speaker camera**: whenever a character speaks, cut to frame that speaking character while **prioritizing wider environmental composition** (`fullBody` or `medium` rather than automatic close-ups).

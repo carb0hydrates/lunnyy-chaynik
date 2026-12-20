@@ -28,6 +28,7 @@ Follow EVERY one of these rules on every single Short without exception:
    - Beat 1 **MUST** open immediately in conflict, action, or a punchy **`< 12`-word** hook targeted at **ages 13–18**.
    - **NO slow `'In this town...'`, `'In this world...'`, or `'It started like a normal...'` setups** when direct tension hits harder.
    - Keep **PG-13 `'naughty-lite'` cheeky/juicy clickbait hooks** completely **Instagram-safe** (e.g., cheeky misunderstandings, midnight texts, leaked secrets, rival callouts, viral pranks—zero explicit, NSFW, hateful, or unsafe content).
+   - **Genre exception (`in_this_town` only)**: Beat 1 opens with "In this town,", "In this world,", "In this city," or "In our town," plus ONE strange rule and its consequence, 16 words or fewer; beat 2 starts with "You see,". The MC is a normal kid who wins with brains. All other genres keep the `< 12`-word direct hook.
 3. **Strong, Composed Main Character (MC)**:
    - Default the MC to **confident, composed, clever, or overpowered** (`smug`, `crossedArms`, `yeah`, `calmSmile`) who outsmarts or dominates rivals, bullies, or strict authorities.
    - **Avoid weak, begging, or panicking MCs** (`scared`, `crying`, fleeing terrified) unless briefly required by an intentional plot twist/fake-out before flipping control.
@@ -56,12 +57,14 @@ Follow EVERY one of these rules on every single Short without exception:
 ## 1. Core Format & Story Blueprint (63–150s auto or 30–240s set, 9:16, 30 fps, Ages 13–18)
 
 - **Canvas**: `1080x1920` (9:16 vertical), `30 fps`, **length follows the voiceover, never padded**: `auto` picks a random `63–150s`; a typed length is `30–240s` (`duration_preset` input of `.github/workflows/daily-reels.yml`, resolved by `resolveTargetSeconds()` in `scripts/generate-daily-story.mjs`). This is the single place that states the length rules; `AGENTS.md` and `README.md` point here. Words = seconds × measured words per second (default `4.6`, saved per voice in `stories/history.json`).
+- **`in_this_town` length**: `auto` picks a random `100–200s`; a typed length inside `100–200s` is kept, anything outside it becomes auto (`autoSeconds` on the genre in `scripts/generate-daily-story.mjs`).
 - **Script structure** (punchy English beats saved in `stories/<slug>.json`; beats = words ÷ 20, each beat `18–22` words, about `3.5–5s` spoken, so each beat maps cleanly to 1 hard-cut shot; a 63s story has about 14 beats, a 150s story about 34):
   1. **Direct 0-Second Hook (first ~4s, Beat 1 — MUST BE `< 12` WORDS)**: Drop straight into immediate conflict, action, or a cheeky PG-13 `'naughty-lite'` clickbait hook aimed at ages 13–18 (100% Instagram-safe). **NEVER** open with slow exposition (`"In this town, ..."` / `"In this world, ..."` / `"It started like a normal Monday..."`).
      - *Good hook examples (< 12 words)*: `"She read my midnight text and kicked my door open."` / `"The bully deleted my project—until I leaked his browser history."` / `"Principal banned phones, so I hacked his smartboard instead."`
   2. **Escalation & World Friction (about the next 20% of the story)**: Raise the conflict immediately in populated locations (school hallway, classroom, street, bedroom, bakery, vault) filled with 3–6 seeded peers/bystanders and physical 3D props. Keep the MC cool-headed, unbothered, or plotting a clever counterplay.
   3. **Confrontation & Turning Point (about the next 25%)**: Bully, rival, or strict authority tries to trap/humiliate the MC — include crisp back-and-forth dialogue with active-speaker framing as the MC calmly springs their setup (`smug`, `crossedArms`, `calmSmile`).
   4. **Dominant Reversal & Twist Finale (the final ~50%)**: Deliver an unexpected visual reversal/twist (ideally revealing a hidden room/prop or public receipt!) where the MC dominates/outsmarts the rival or authority (`yeah`, `smug`), ending on a punchy comedic or satisfying mic-drop.
+  - **`in_this_town` structure (replaces steps 1–4 for that genre)**: Hook (beat 1) → World & Rules (~25%, 3–5 rules each with a consequence, narrator flaw, named best friend) → Stakes (~30%, deadline, 2+ clues planted before 40%) → Climax (~30%) → Twist (~8%, reuses the clues) → Finale (~7%, callback, last beat ≤ 25 words, no moral). PG-13: nobody hurt, killed or kidnapped on screen.
 
 Example `stories/<slug>.json`:
 ```json
@@ -222,6 +225,7 @@ Before running a final MP4 render, render key stills (explicitly including **~9s
 
 - **STORY & CHARACTER CHECK**:
   - [ ] **Direct 0-second hook**: Beat 1 opens immediately in conflict/action or `< 12`-word hook for ages 13–18 (PG-13 `'naughty-lite'` Instagram-safe; NO slow `"In this town..."` setup)?
+  - [ ] **`in_this_town` only**: beat 1 is ≤ 16 words and opens "In this town/world/city," or "In our town,"; the twist reuses 2+ planted clues.
   - [ ] **Strong Main Character**: MC is confident, composed, clever, or overpowered (`smug`, `crossedArms`, `yeah`, `calmSmile`) outsmarting/dominating rivals/bullies/authorities (no weak/panicking MC unless brief twist)?
   - [ ] Correct characters present and appearances consistent across shots?
   - [ ] Facial expressions match dialogue emotion (not random or stretched)?
