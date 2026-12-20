@@ -164,7 +164,7 @@ export function createReadableCanvasTexture(
     ctx.fillStyle = '#1f2937';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 52px system-ui, -apple-system, sans-serif';
+    ctx.font = 'bold 62px system-ui, -apple-system, sans-serif';
     const headWrapped = wrapCanvasText(ctx, headline.toUpperCase(), size - 84, 3);
     const bodyLines = displayLines.slice(1);
     const totalHeight = headWrapped.length * 64 + bodyLines.length * 46;
@@ -206,7 +206,7 @@ export function createReadableCanvasTexture(
 
     const displayLines = cleanLines.length > 0 ? cleanLines : ['BREAKING NEWS'];
     ctx.fillStyle = '#111827';
-    ctx.font = 'bold 48px Georgia, serif';
+    ctx.font = 'bold 58px Georgia, serif';
     const headWrapped = wrapCanvasText(ctx, displayLines[0].toUpperCase(), size - 72, 3);
     let cy = 158;
     for (const ln of headWrapped) {
@@ -920,7 +920,12 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
           <mesh position={[0, 0, 0.06]}>
             <boxGeometry args={[2.05, 1.2, 0.06]} />
             {readableTex ? (
-              <meshStandardMaterial map={readableTex} roughness={0.92} metalness={0.02} />
+              <meshLambertMaterial
+                map={readableTex}
+                emissive="#ffffff"
+                emissiveMap={readableTex}
+                emissiveIntensity={0.28}
+              />
             ) : (
               <NoiseMaterial kind="stucco" color="#d97706" roughness={0.88} metalness={0.02} />
             )}
@@ -931,7 +936,12 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
                 <group key={i} position={[note.pos[0], note.pos[1], 0.1]} rotation={[0, 0, note.pos[2]]}>
                   <mesh>
                     <planeGeometry args={[0.48, 0.48]} />
-                    <meshStandardMaterial map={note.tex} roughness={0.86} metalness={0.02} />
+                    <meshLambertMaterial
+                      map={note.tex}
+                      emissive="#ffffff"
+                      emissiveMap={note.tex}
+                      emissiveIntensity={0.28}
+                    />
                   </mesh>
                   <mesh position={[0, 0.19, 0.025]}>
                     <sphereGeometry args={[0.032, 8, 8]} />
@@ -1026,7 +1036,13 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
             </mesh>
             <mesh position={[0, 0, 0.08]}>
               <planeGeometry args={[1.66, 1.42]} />
-              <meshStandardMaterial map={readableTex ?? undefined} color="#ffffff" roughness={0.9} metalness={0.02} />
+              <meshLambertMaterial
+                map={readableTex ?? undefined}
+                color="#ffffff"
+                emissive="#ffffff"
+                emissiveMap={readableTex ?? undefined}
+                emissiveIntensity={0.28}
+              />
             </mesh>
           </group>
         </group>
@@ -1040,7 +1056,13 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
           </mesh>
           <mesh position={[0, 0, 0.026]}>
             <planeGeometry args={[1.14, 1.14]} />
-            <meshStandardMaterial map={readableTex ?? undefined} color="#ffffff" roughness={0.88} metalness={0.02} />
+            <meshLambertMaterial
+              map={readableTex ?? undefined}
+              color="#ffffff"
+              emissive="#ffffff"
+              emissiveMap={readableTex ?? undefined}
+              emissiveIntensity={0.28}
+            />
           </mesh>
           <mesh position={[0, 0.48, 0.05]}>
             <sphereGeometry args={[0.065, 10, 10]} />
@@ -1065,7 +1087,13 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
             </mesh>
             <mesh position={[0, 0.075, 0]} rotation={[-Math.PI * 0.5, 0, 0]}>
               <planeGeometry args={[1.32, 1.06]} />
-              <meshStandardMaterial map={readableTex ?? undefined} color="#ffffff" roughness={0.92} metalness={0.01} />
+              <meshLambertMaterial
+                map={readableTex ?? undefined}
+                color="#ffffff"
+                emissive="#ffffff"
+                emissiveMap={readableTex ?? undefined}
+                emissiveIntensity={0.28}
+              />
             </mesh>
           </group>
         </group>
@@ -1078,7 +1106,13 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
           </mesh>
           <mesh position={[0, 0, 0.1]}>
             <planeGeometry args={[1.48, 1.76]} />
-            <meshStandardMaterial map={readableTex ?? undefined} color="#ffffff" roughness={0.82} metalness={0.04} />
+            <meshLambertMaterial
+              map={readableTex ?? undefined}
+              color="#ffffff"
+              emissive="#ffffff"
+              emissiveMap={readableTex ?? undefined}
+              emissiveIntensity={0.28}
+            />
           </mesh>
         </group>
       )}
@@ -1090,7 +1124,13 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
           </mesh>
           <mesh position={[0, 0, 0.09]}>
             <planeGeometry args={[1.92, 1.08]} />
-            <meshStandardMaterial map={readableTex ?? undefined} color="#ffffff" roughness={0.65} metalness={0.12} />
+            <meshLambertMaterial
+              map={readableTex ?? undefined}
+              color="#ffffff"
+              emissive="#ffffff"
+              emissiveMap={readableTex ?? undefined}
+              emissiveIntensity={0.28}
+            />
           </mesh>
           {[-0.78, 0.78].map((px) => (
             <mesh key={px} position={[px, -1.15, 0]} castShadow>
@@ -1118,7 +1158,13 @@ const SingleModularProp: React.FC<{spec: ModularPropSpec; idx: number}> = ({spec
           </mesh>
           <mesh position={[0, 0.85, 0.34]}>
             <planeGeometry args={[1.34, 1.44]} />
-            <meshStandardMaterial map={readableTex ?? undefined} color="#ffffff" roughness={0.55} metalness={0.32} />
+            <meshLambertMaterial
+              map={readableTex ?? undefined}
+              color="#ffffff"
+              emissive="#ffffff"
+              emissiveMap={readableTex ?? undefined}
+              emissiveIntensity={0.28}
+            />
           </mesh>
         </group>
       )}

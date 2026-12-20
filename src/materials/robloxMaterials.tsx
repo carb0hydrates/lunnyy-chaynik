@@ -407,7 +407,7 @@ function generatePainterlyCanvases(kind: SurfaceKind): {
       const cavity = cavityV * (0.97 + 0.03 * Math.min(1, edgeU * 6));
 
       const macro = fbmTile(u, v, 3, 2, seed);
-      const warmCool = (macro - 0.5) * 14;
+      const warmCool = (macro - 0.5) * 22;
       let lum = (0.91 + (macro - 0.5) * 0.09) * cavity;
       let bump = 0.5 + (macro - 0.5) * 0.14;
 
@@ -543,7 +543,7 @@ function generatePainterlyCanvases(kind: SurfaceKind): {
     const rCol = Math.min(255, vBase + (isWarm ? 8 : -5));
     const gCol = Math.min(255, vBase + (isWarm ? 2 : -1));
     const bCol = Math.min(255, vBase + (isWarm ? -6 : 9));
-    const dabAlpha = kind === 'studs' ? 0.08 : 0.13 + r3 * 0.09;
+    const dabAlpha = kind === 'studs' ? 0.12 : 0.18 + r3 * 0.14;
 
     drawWrappedDab(
       cCtx,
@@ -724,9 +724,9 @@ export const NoiseMaterial: React.FC<NoiseMaterialProps> = ({
     const base = new THREE.Color(color);
     const lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114;
     if (lum < 0.42 && palette.shadow) {
-      base.lerp(new THREE.Color(palette.shadow), 0.14);
+      base.lerp(new THREE.Color(palette.shadow), 0.26);
     } else if (palette.primary) {
-      base.lerp(new THREE.Color(palette.primary), 0.1);
+      base.lerp(new THREE.Color(palette.primary), 0.22);
     }
     return `#${base.getHexString()}`;
   }, [color, painterly, palette.primary, palette.shadow]);

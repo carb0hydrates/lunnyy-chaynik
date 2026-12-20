@@ -1473,15 +1473,18 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
         const key = typeof rawFocus === 'string' ? rawFocus.trim() : '';
         const propMatch = heroProps.find((p) => p.id === key || p.type === key);
         if (propMatch) {
-          return {focusTarget: propMatch.id, slotPos: null, propPos: propMatch.position};
+          return {focusTarget: propMatch.id, slotPos: null, slotRotY: 0, propPos: propMatch.position};
         }
         if (key && roleSlotMap[key] && preset.slots[roleSlotMap[key]]) {
-          return {focusTarget: key, slotPos: preset.slots[roleSlotMap[key]].pos, propPos: null};
+          const sl = preset.slots[roleSlotMap[key]];
+          return {focusTarget: key, slotPos: sl.pos, slotRotY: sl.rotY || 0, propPos: null};
         }
         const role = roleSlotMap[fallbackRole] ? fallbackRole : 'mc';
+        const fallbackSlot = preset.slots[roleSlotMap[role]] || preset.slots.center;
         return {
           focusTarget: role,
-          slotPos: preset.slots[roleSlotMap[role]]?.pos || preset.slots.center?.pos || [0, 0, 0],
+          slotPos: fallbackSlot?.pos || [0, 0, 0],
+          slotRotY: fallbackSlot?.rotY || 0,
           propPos: null,
         };
       };
@@ -1530,9 +1533,11 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
           );
           const targeted = computeTargetCamera({
             slotPos: focus.slotPos,
+            slotRotY: focus.slotRotY,
             propPos: focus.propPos,
             cameraPreset: shotCamKey,
             roomBounds: preset.roomBounds || null,
+            locationId: locId,
           });
           const eyelineTarget = sanitizeEyelineTarget(
             s.eyelineTarget,
@@ -1567,15 +1572,19 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
         const secondFocus = resolveFocusTarget(b.cutFocusTarget || b.focusTarget, defaultFocusRole);
         const cam1 = computeTargetCamera({
           slotPos: firstFocus.slotPos,
+          slotRotY: firstFocus.slotRotY,
           propPos: firstFocus.propPos,
           cameraPreset: firstCamKey,
           roomBounds: preset.roomBounds || null,
+          locationId: locId,
         });
         const cam2 = computeTargetCamera({
           slotPos: secondFocus.slotPos,
+          slotRotY: secondFocus.slotRotY,
           propPos: secondFocus.propPos,
           cameraPreset: secondCamKey,
           roomBounds: preset.roomBounds || null,
+          locationId: locId,
         });
         const isTense = isTenseBeat || secondCamKey === 'dutchTension';
         subShots = [

@@ -120,10 +120,10 @@ const BASE_LOCATION_PRESETS = {
     isInterior: true,
     boundsKey: 'SchoolClassroom',
     slots: {
-      center: {pos: [0, 0, -3.5], rotY: 0.05},
-      left: {pos: [-3.2, 0, -2.2], rotY: 0.45},
-      right: {pos: [3.2, 0, -2.2], rotY: -0.45},
-      back: {pos: [0, 0, -6.5], rotY: 0.0},
+      center: {pos: [0, 0, -5.2], rotY: 0.05},
+      left: {pos: [-3.2, 0, -4.6], rotY: 0.45},
+      right: {pos: [3.2, 0, -4.6], rotY: -0.45},
+      back: {pos: [0, 0, -7.0], rotY: 0.0},
     },
     bgSlots: [
       {pos: [-5.8, 0, 2.2], rotY: 0.2, pose: 'sit', face: 'neutral'},
@@ -879,8 +879,26 @@ function clampToRoomBounds(pos, roomBounds) {
   ];
 }
 
-export function computeTargetCamera({slotPos, propPos, cameraPreset = 'centerMedium', roomBounds = null} = {}) {
+export function computeTargetCamera({
+  slotPos,
+  slotRotY = 0,
+  propPos,
+  cameraPreset = 'centerMedium',
+  roomBounds = null,
+  locationId = '',
+} = {}) {
   const round2 = (n) => Math.round(n * 100) / 100;
+  const isClassroom = String(locationId || '').startsWith('SchoolClassroom');
+  const clampWithLocation = (pos) => {
+    let [x, y, z] = clampToRoomBounds(pos, roomBounds);
+    if (isClassroom) {
+      // Keep camera in the open front teaching aisle so blue student chair backs never occlude the frame.
+      z = Math.min(-2.2, z);
+      y = Math.max(2.15, y);
+    }
+    return [round2(x), round2(y), round2(z)];
+  };
+
   const isPropShot =
     cameraPreset === 'macroPropInsert' ||
     (Array.isArray(propPos) && propPos.length === 3 && (!Array.isArray(slotPos) || slotPos.length !== 3));
@@ -896,39 +914,53 @@ export function computeTargetCamera({slotPos, propPos, cameraPreset = 'centerMed
   const [tx, ty, tz] = targetBase;
 
   if (isPropShot) {
-    // Frame readable prop face (center ~ ty + 1.15) in the upper 60% of the 9:16 screen (well above the 68% caption band).
-    const aimY = round2(ty <= 0.5 ? ty + 0.9 : ty - 0.25);
-    const startPos = clampToRoomBounds([tx + 0.25, aimY + 0.35, tz + 2.2], roomBounds);
-    const endPos = clampToRoomBounds([tx + 0.08, aimY + 0.3, tz + 1.7], roomBounds);
+    // Pulled-back readable insert so the full 3D prop and text sit cleanly in the upper 60% with zero clipping.
+    const aimY = round2(ty <= 0.5 ? ty + 1.25 : ty);
+    const startPos = clampWithLocation([tx + 0.18, aimY + 0.2, tz + 3.5]);
+    const endPos = clampWithLocation([tx - 0.18, aimY + 0.18, tz + 3.0]);
     return {
-      start: {pos: startPos, lookAt: [round2(tx), aimY, round2(tz)], fov: 36},
-      end: {pos: endPos, lookAt: [round2(tx), round2(aimY + 0.02), round2(tz)], fov: 33},
+      start: {pos: startPos, lookAt: [round2(tx), aimY, round2(tz)], fov: 44},
+      end: {pos: endPos, lookAt: [round2(tx), round2(aimY + 0.02), round2(tz)], fov: 42},
     };
   }
 
-  // Actor-targeted shots: aim at chest/head (y ~ 1.75-2.25, shifted slightly down so subject sits in top 60% of 9:16).
+  // Front-hemisphere medium-close framing using the actor's facing yaw so cameras NEVER orbit behind the head.
+  const rotY = Number.isFinite(slotRotY) ? slotRotY : 0;
+  const fwdX = Math.sin(rotY);
+  const fwdZ = Math.cos(rotY);
+  const rightX = Math.cos(rotY);
+  const rightZ = -Math.sin(rotY);
+
   const PRESET_RIGS = {
-    closeUpCenter: {s: [0.35, 2.35, 2.8, 1.95, 40], e: [-0.15, 2.3, 2.45, 1.98, 37]},
-    closeUpLeft: {s: [1.0, 2.35, 2.6, 1.95, 40], e: [0.7, 2.3, 2.25, 1.98, 37]},
-    closeUpRight: {s: [-1.0, 2.35, 2.6, 1.95, 40], e: [-0.7, 2.3, 2.25, 1.98, 37]},
-    overShoulderLeft: {s: [-1.45, 2.38, 3.1, 1.9, 44], e: [-1.1, 2.32, 2.75, 1.92, 41]},
-    overShoulderRight: {s: [1.45, 2.38, 3.1, 1.9, 44], e: [1.1, 2.32, 2.75, 1.92, 41]},
-    lowAngleHero: {s: [0.85, 1.25, 4.1, 1.95, 50], e: [-0.35, 1.18, 3.55, 2.02, 46]},
-    dutchTension: {s: [-0.65, 2.2, 3.5, 1.9, 46], e: [0.25, 2.32, 2.4, 1.96, 36]},
-    highAngleWide: {s: [1.1, 4.6, 6.2, 1.75, 54], e: [-0.9, 4.3, 5.6, 1.75, 51]},
-    establishingWide: {s: [0.8, 3.6, 6.8, 1.8, 54], e: [-0.7, 3.35, 6.1, 1.82, 52]},
-    leftMedium: {s: [1.15, 2.55, 4.2, 1.85, 46], e: [0.7, 2.45, 3.7, 1.88, 44]},
-    rightMedium: {s: [-1.15, 2.55, 4.2, 1.85, 46], e: [-0.7, 2.45, 3.7, 1.88, 44]},
-    centerMedium: {s: [0.9, 2.55, 4.5, 1.85, 46], e: [-0.55, 2.45, 4.0, 1.88, 44]},
+    // { distS, latS, camYS, aimYS, fovS, distE, latE, camYE, aimYE, fovE }
+    closeUpCenter: {s: [3.6, 0.35, 2.05, 1.85, 48], e: [3.2, -0.35, 2.0, 1.88, 46]},
+    closeUpLeft: {s: [3.6, 0.55, 2.05, 1.85, 48], e: [3.2, 0.15, 2.0, 1.88, 46]},
+    closeUpRight: {s: [3.6, -0.55, 2.05, 1.85, 48], e: [3.2, -0.15, 2.0, 1.88, 46]},
+    overShoulderLeft: {s: [4.2, -1.65, 2.15, 1.85, 50], e: [3.8, -1.25, 2.1, 1.88, 48]},
+    overShoulderRight: {s: [4.2, 1.65, 2.15, 1.85, 50], e: [3.8, 1.25, 2.1, 1.88, 48]},
+    lowAngleHero: {s: [4.6, 0.85, 1.35, 1.95, 50], e: [4.1, -0.35, 1.32, 1.98, 48]},
+    dutchTension: {s: [3.8, -0.65, 2.0, 1.85, 48], e: [3.3, 0.35, 1.96, 1.88, 46]},
+    highAngleWide: {s: [7.2, 1.2, 3.6, 1.75, 54], e: [6.4, -1.0, 3.35, 1.78, 52]},
+    establishingWide: {s: [6.8, 0.9, 2.8, 1.75, 54], e: [6.0, -0.8, 2.6, 1.78, 52]},
+    leftMedium: {s: [4.2, 0.95, 2.2, 1.85, 49], e: [3.75, 0.55, 2.15, 1.88, 47]},
+    rightMedium: {s: [4.2, -0.95, 2.2, 1.85, 49], e: [3.75, -0.55, 2.15, 1.88, 47]},
+    centerMedium: {s: [4.4, 0.75, 2.2, 1.85, 49], e: [3.9, -0.55, 2.15, 1.88, 47]},
   };
 
   const rig = PRESET_RIGS[cameraPreset] || PRESET_RIGS.centerMedium;
-  const startPos = clampToRoomBounds([tx + rig.s[0], ty + rig.s[1], tz + rig.s[2]], roomBounds);
-  const endPos = clampToRoomBounds([tx + rig.e[0], ty + rig.e[1], tz + rig.e[2]], roomBounds);
+  const makePos = ([dist, lat, cy]) => {
+    // Guarantee forward hemisphere: forward component is strictly >= 0.55 * dist
+    const fDist = Math.max(dist * 0.75, Math.sqrt(Math.max(0.25, dist * dist - lat * lat * 0.45)));
+    return clampWithLocation([
+      tx + fwdX * fDist + rightX * lat,
+      ty + cy,
+      tz + fwdZ * fDist + rightZ * lat,
+    ]);
+  };
 
   return {
-    start: {pos: startPos, lookAt: [round2(tx), round2(ty + rig.s[3]), round2(tz)], fov: rig.s[4]},
-    end: {pos: endPos, lookAt: [round2(tx), round2(ty + rig.e[3]), round2(tz)], fov: rig.e[4]},
+    start: {pos: makePos(rig.s), lookAt: [round2(tx), round2(ty + rig.s[3]), round2(tz)], fov: rig.s[4]},
+    end: {pos: makePos(rig.e), lookAt: [round2(tx), round2(ty + rig.e[3]), round2(tz)], fov: rig.e[4]},
   };
 }
 

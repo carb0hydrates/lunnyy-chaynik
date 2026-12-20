@@ -370,10 +370,10 @@ export function evaluatePose(
       const nod = Math.sin(t * 4.2) * 0.04;
       return {
         torsoPosOffset: [0, Math.sin(t * 2.0) * 0.015, 0],
-        torsoRot: [0.02, Math.sin(t * 1.1) * 0.04, Math.sin(t * 0.9) * 0.012],
-        neckRot: [nod - 0.01, Math.sin(t * 1.4) * 0.08, Math.sin(t * 1.1) * 0.025],
-        leftShoulderRot: [-0.22 + g1 * 0.14, 0.06, 0.09 + Math.max(0, g1) * 0.06],
-        rightShoulderRot: [-0.52 + g2 * 0.22, -0.08, -0.11 - Math.max(0, g2) * 0.08],
+        torsoRot: [0.05, Math.sin(t * 1.4) * 0.075, Math.sin(t * 1.1) * 0.025],
+        neckRot: [nod - 0.02, Math.sin(t * 1.6) * 0.12, Math.sin(t * 1.2) * 0.04],
+        leftShoulderRot: [-0.36 + g1 * 0.26, 0.08, 0.14 + Math.max(0, g1) * 0.12],
+        rightShoulderRot: [-0.72 + g2 * 0.34, -0.1, -0.16 - Math.max(0, g2) * 0.14],
         leftHipRot: [-0.02, 0, 0.02],
         rightHipRot: [0.03, 0, -0.02],
       };
@@ -448,10 +448,10 @@ export function evaluatePose(
       const pulse = Math.sin(t * 4.2) * 0.03;
       return {
         torsoPosOffset: [0, Math.abs(Math.sin(t * 2.2)) * 0.012, 0],
-        torsoRot: [0.1, Math.sin(t * 1.4) * 0.025, 0],
-        neckRot: [0.06, 0, Math.sin(t * 1.8) * 0.025],
-        leftShoulderRot: [-0.28 + pulse, 0, 0.18],
-        rightShoulderRot: [-0.28 - pulse, 0, -0.18],
+        torsoRot: [0.16, Math.sin(t * 1.8) * 0.055, 0],
+        neckRot: [0.08, 0, Math.sin(t * 2.2) * 0.045],
+        leftShoulderRot: [-0.46 + pulse * 1.6, 0, 0.26],
+        rightShoulderRot: [-0.46 - pulse * 1.6, 0, -0.26],
         leftHipRot: [-0.07, 0, 0.04],
         rightHipRot: [0.08, 0, -0.04],
       };
@@ -500,10 +500,10 @@ export function evaluatePose(
       const pulse = Math.sin(t * 3.2) * 0.035;
       return {
         torsoPosOffset: [0, Math.sin(t * 1.8) * 0.012, 0],
-        torsoRot: [0.04, -0.14, 0],
-        neckRot: [-0.02, 0.12, 0],
-        leftShoulderRot: [0.08, 0, 0.08],
-        rightShoulderRot: [-1.38 + pulse, 0.12, -0.06],
+        torsoRot: [0.08, -0.2, 0],
+        neckRot: [-0.03, 0.16, 0],
+        leftShoulderRot: [0.14, 0, 0.14],
+        rightShoulderRot: [-1.52 + pulse * 1.8, 0.16, -0.08],
         leftHipRot: [-0.05, 0, 0],
         rightHipRot: [0.07, 0, 0],
       };
