@@ -398,3 +398,15 @@ test('inferAudioDirecting binds spoken verbs/nouns and SchoolHallway clamps came
     assert.ok(Math.abs(cam.end.pos[0]) <= 2.2, `${preset}.end x=${cam.end.pos[0]} too close to lockers`);
   }
 });
+
+test('inferAudioDirecting maps spoken emotions, adjectives, and word-timed triggerProgress', () => {
+  const cue = inferAudioDirecting('In the dark midnight hallway she gasped in shock holding the golden key, then smirked.', [
+    {id: 'hp_key', type: 'golden_key', position: [0, 0, -2], insertText: ['GOLDEN KEY']},
+  ]);
+  assert.equal(cue.heldProp, 'key');
+  assert.equal(cue.face, 'shocked');
+  assert.equal(cue.faceEnd, 'smug');
+  assert.equal(cue.moodHint, 'night');
+  assert.equal(cue.matchedProp?.id, 'hp_key');
+  assert.ok(typeof cue.triggerProgress === 'number' && cue.triggerProgress >= 0.18 && cue.triggerProgress <= 0.82);
+});

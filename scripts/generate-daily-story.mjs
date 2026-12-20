@@ -1350,6 +1350,17 @@ function sanitizeCharacterDef(raw, fallbackId, fallbackName, defaultShades = fal
   };
 }
 
+function wordProgressForRegex(text, regex) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return null;
+  for (let i = 0; i < words.length; i++) {
+    if (regex.test(words[i].toLowerCase().replace(/[^a-z0-9]/g, ''))) {
+      return Math.max(0.18, Math.min(0.82, i / words.length));
+    }
+  }
+  return null;
+}
+
 export function inferAudioDirecting(text, heroProps = []) {
   const lower = String(text || '').toLowerCase();
   let pose = null;
@@ -1361,32 +1372,82 @@ export function inferAudioDirecting(text, heroProps = []) {
   else if (/\b(peek|peeked|spy|spied|watch|watched)\b/.test(lower)) pose = 'peek';
   else if (/\b(laugh|laughed|chuckle|chuckled|grin|grinned)\b/.test(lower)) pose = 'laugh';
   else if (/\b(gasp|gasped|freeze|froze|shock|shocked|horrif)\b/.test(lower)) pose = 'shocked';
+  else if (/\b(cry|cried|sob|sobbed|weep|wept)\b/.test(lower)) pose = 'sad';
+  else if (/\b(angry|furious|glare|glared|rage|slammed|slam)\b/.test(lower)) pose = 'angry';
+  else if (/\b(whisper|whispered|wonder|wondered|think|thought|confused)\b/.test(lower)) pose = 'think';
 
   let heldProp = null;
-  if (/\b(flashlight|torch)\b/.test(lower)) heldProp = 'flashlight';
-  else if (/\b(key|keys)\b/.test(lower)) heldProp = 'key';
-  else if (/\b(note|receipt|paper|letter|charter|slip)\b/.test(lower)) heldProp = 'note';
-  else if (/\b(corkboard|board|bulletin)\b/.test(lower)) heldProp = 'corkboard';
-  else if (/\b(lock|chain|box|ballot)\b/.test(lower)) heldProp = 'lock';
-  else if (/\b(brush|paint)\b/.test(lower)) heldProp = 'brush';
+  let heldPropRegex = null;
+  if (/\b(flashlight|torch)\b/.test(lower)) { heldProp = 'flashlight'; heldPropRegex = /^(flashlight|torch)$/; }
+  else if (/\b(key|keys)\b/.test(lower)) { heldProp = 'key'; heldPropRegex = /^(key|keys)$/; }
+  else if (/\b(note|receipt|paper|letter|charter|slip)\b/.test(lower)) { heldProp = 'note'; heldPropRegex = /^(note|receipt|paper|letter|charter|slip)$/; }
+  else if (/\b(corkboard|board|bulletin)\b/.test(lower)) { heldProp = 'corkboard'; heldPropRegex = /^(corkboard|board|bulletin)$/; }
+  else if (/\b(lock|chain|box|ballot|padlock)\b/.test(lower)) { heldProp = 'lock'; heldPropRegex = /^(lock|chain|box|ballot|padlock)$/; }
+  else if (/\b(brush|paint)\b/.test(lower)) { heldProp = 'brush'; heldPropRegex = /^(brush|paint)$/; }
+
+  // Facial expressions matched directly from spoken emotion/reaction cues
+  const FACE_RULES = [
+    {re: /\b(scream|screamed|gasp|gasped|shock|shocked|froze|frozen|horrif|stunned|dead silence)\b/, face: 'shocked'},
+    {re: /\b(scared|terrified|afraid|fear|panic|panicked|trembl|shaking)\b/, face: 'scared'},
+    {re: /\b(cry|cried|tears?|sob|sobbed|heartbroken)\b/, face: 'crying'},
+    {re: /\b(furious|angry|mad|rage|glare|glared|snapped|yell|yelled|shout|shouted)\b/, face: 'angry'},
+    {re: /\b(laugh|laughed|hilarious|giggle)\b/, face: 'laugh'},
+    {re: /\b(smirk|smirked|sneer|proud|easy|owned)\b/, face: 'smug'},
+    {re: /\b(grin|grinned|smile|smiled|happy|excited|cheer)\b/, face: 'bigSmile'},
+    {re: /\b(confused|weird|strange|what|huh|wait)\b/, face: 'confused'},
+    {re: /\b(suspicious|whisper|whispered|secret|quiet|jealous|hmph)\b/, face: 'hmph'},
+    {re: /\b(woah|whoa|giant|huge|massive|impossible)\b/, face: 'woah'},
+    {re: /\b(disgust|gross|ew|rotten|sick)\b/, face: 'disgusted'},
+    {re: /\b(tired|exhaust|sleepy|sleeping|yawn)\b/, face: 'tired'},
+    {re: /\b(relief|relieved|calm|safe|finally)\b/, face: 'calmSmile'},
+  ];
+  const matchedFaces = [];
+  for (const rule of FACE_RULES) {
+    const m = lower.match(rule.re);
+    if (m && !matchedFaces.some((x) => x.face === rule.face)) {
+      matchedFaces.push({face: rule.face, index: m.index ?? 0});
+    }
+  }
+  matchedFaces.sort((a, b) => a.index - b.index);
+  const face = matchedFaces[0]?.face || null;
+  const faceEnd = matchedFaces.length >= 2 ? matchedFaces[matchedFaces.length - 1].face : null;
+
+  // Adjectives -> natural mood/lighting intensity hint (no VFX/filters)
+  let moodHint = null;
+  if (/\b(dark|dim|shadow|midnight|night|storm|stormy|freezing|cold|alarm|red)\b/.test(lower)) {
+    moodHint = /\b(alarm|storm|stormy|danger|panic|red)\b/.test(lower) ? 'alert' : 'night';
+  } else if (/\b(sunset|golden|warm|amber|evening|dusk)\b/.test(lower)) {
+    moodHint = 'sunset';
+  } else if (/\b(bright|morning|sunny|daylight|sunrise)\b/.test(lower)) {
+    moodHint = 'morning';
+  }
 
   let matchedProp = null;
+  let propTriggerRegex = heldPropRegex;
   if (Array.isArray(heroProps) && heroProps.length > 0) {
     for (const hp of heroProps) {
       const tokens = [
         ...(String(hp.type || '').split('_')),
         ...((Array.isArray(hp.insertText) ? hp.insertText.join(' ') : '').toLowerCase().split(/[^a-z0-9]+/)),
       ].filter((t) => t.length >= 4);
-      if (tokens.some((tok) => lower.includes(tok))) {
+      const hitTok = tokens.find((tok) => lower.includes(tok));
+      if (hitTok) {
         matchedProp = hp;
+        propTriggerRegex = new RegExp(hitTok, 'i');
         break;
       }
     }
     if (!matchedProp && /\b(ballot|lock|plaque|note|easel|canvas|portrait|newspaper|board)\b/.test(lower)) {
       matchedProp = heroProps[0];
+      propTriggerRegex = /^(ballot|lock|plaque|note|easel|canvas|portrait|newspaper|board)$/;
     }
   }
-  return {pose, heldProp, matchedProp};
+
+  const triggerProgress =
+    (propTriggerRegex ? wordProgressForRegex(lower, propTriggerRegex) : null) ??
+    (matchedFaces[0] ? Math.max(0.2, Math.min(0.78, matchedFaces[0].index / Math.max(1, lower.length))) : null);
+
+  return {pose, heldProp, matchedProp, face, faceEnd, moodHint, triggerProgress};
 }
 
 export function buildFilesFromGenerated(gen, genre, startLocation, options = {}) {
@@ -1721,6 +1782,7 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
         });
         subShots[1] = {
           ...subShots[1],
+          ...(typeof audioCue.triggerProgress === 'number' ? {atProgress: Number(audioCue.triggerProgress.toFixed(2))} : {}),
           cameraPreset: 'macroPropInsert',
           focusTarget: audioCue.matchedProp.id,
           eyelineTarget: 'prop',
@@ -1779,15 +1841,23 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
           baseActor.faceEnd = rawFaceEnd;
         }
         const rawHeldProp = b[`${role}HeldProp`];
+        const cue = inferAudioDirecting(b._sanitizedText, heroProps);
         if (typeof rawHeldProp === 'string' && VALID_HELD_PROPS.includes(rawHeldProp)) {
           baseActor.heldProp = rawHeldProp;
         } else if (role === (speaker !== 'narrator' ? speaker : 'mc')) {
-          const cue = inferAudioDirecting(b._sanitizedText, heroProps);
           if (cue.heldProp && VALID_HELD_PROPS.includes(cue.heldProp)) {
             baseActor.heldProp = cue.heldProp;
           }
           if (baseActor.pose === 'idle' && cue.pose && VALID_POSES.includes(cue.pose)) {
             baseActor.pose = cue.pose;
+          }
+        }
+        if (role === (speaker !== 'narrator' ? speaker : 'mc')) {
+          if (baseActor.face === 'neutral' && cue.face && VALID_FACES.includes(cue.face)) {
+            baseActor.face = cue.face;
+          }
+          if (!baseActor.faceEnd && cue.faceEnd && VALID_FACES.includes(cue.faceEnd) && cue.faceEnd !== baseActor.face) {
+            baseActor.faceEnd = cue.faceEnd;
           }
         }
         baseActor.eyelineTarget = sanitizeEyelineTarget(b[`${role}EyelineTarget`], validActorIds, role);
