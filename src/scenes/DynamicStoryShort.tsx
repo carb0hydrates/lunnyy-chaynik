@@ -158,6 +158,41 @@ function wrapAngleRad(a: number): number {
   return r;
 }
 
+function pointToSegmentDistXZ(
+  p: [number, number, number],
+  a: [number, number, number],
+  b: [number, number, number],
+): {u: number; dist: number; perpX: number; perpZ: number} {
+  const vx = b[0] - a[0];
+  const vz = b[2] - a[2];
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq < 1e-6) {
+    return {u: 0, dist: Math.hypot(p[0] - a[0], p[2] - a[2]), perpX: 1, perpZ: 0};
+  }
+  const u = ((p[0] - a[0]) * vx + (p[2] - a[2]) * vz) / lenSq;
+  const cx = a[0] + u * vx;
+  const cz = a[2] + u * vz;
+  const dx = p[0] - cx;
+  const dz = p[2] - cz;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 1e-4) {
+    return {u, dist, perpX: dx / dist, perpZ: dz / dist};
+  }
+  const invLen = 1 / Math.sqrt(lenSq);
+  return {u, dist: 0, perpX: -vz * invLen, perpZ: vx * invLen};
+}
+
+const ASSERTIVE_POSES = new Set<PoseName>(['point', 'angry', 'holdUp', 'paint', 'talk']);
+
+const REACTIVE_PAIR_POSE: Partial<Record<PoseName, PoseName>> = {
+  idle: 'think',
+  talk: 'point',
+  think: 'shocked',
+  point: 'holdUp',
+  angry: 'point',
+  scared: 'shocked',
+};
+
 const DEFAULT_CAMERA_SHOT: CameraShot = {
   pos: [0.8, 4.2, 7.6],
   lookAt: [0, 2.0, -2.0],
@@ -583,9 +618,31 @@ export const DynamicStoryShort: React.FC = () => {
   const skyMode = toSkyMode(mood);
   const isAlert = mood === 'alert' || mood === 'stormy';
   const beatProps = beat.props ?? beat.sceneProps ?? STORYBOARD?.sceneProps ?? [];
-  const mergedProps: ModularPropSpec[] = isInThisTown
-    ? [...(STORYBOARD?.heroProps ?? []), ...beatProps]
+  const rawMergedProps: ModularPropSpec[] = isInThisTown
+    ? [
+        ...variant.defaultProps.filter((p) => p.type !== 'party_arch'),
+        ...(STORYBOARD?.heroProps ?? []),
+        ...beatProps,
+      ]
     : [...variant.defaultProps, ...beatProps];
+  const mergedProps: ModularPropSpec[] = isInThisTown
+    ? rawMergedProps.filter((p) => {
+        if (p.id && activeSubShot?.focusTarget === p.id) return true;
+        const pos = sanitizeVec3(p.position, [0, 0, 0]);
+        const los = pointToSegmentDistXZ(pos, cam.pos, cam.lookAt);
+        return !(los.u > 0.05 && los.u < 0.92 && los.dist < 1.25);
+      })
+    : rawMergedProps;
+  const isMacroInsert = isInThisTown && activeSubShot?.cameraPreset === 'macroPropInsert';
+  const subStartFrame = Array.isArray(beat.subShots) && activeSubShot
+    ? Math.round(startFrame + beatDuration * (activeSubShot.atProgress ?? 0))
+    : startFrame;
+  const subEndFrame = Array.isArray(beat.subShots) && activeSubShot
+    ? Math.round(startFrame + beatDuration * ((() => {
+        const idx = beat.subShots.indexOf(activeSubShot);
+        return idx >= 0 && idx + 1 < beat.subShots.length ? (beat.subShots[idx + 1]?.atProgress ?? 1) : 1;
+      })()))
+    : endFrame;
 
   const paletteValue: StoryPaletteConfig =
     isInThisTown && STORYBOARD?.storyPalette
@@ -628,6 +685,11 @@ export const DynamicStoryShort: React.FC = () => {
 
         {/* === SEEDED BACKGROUND CHARACTERS (3-5 per scene) === */}
         {bgSlots.map((slot, idx) => {
+          if (isInThisTown) {
+            const los = pointToSegmentDistXZ(slot.pos, cam.pos, cam.lookAt);
+            const clearDist = isMacroInsert ? 1.5 : 1.35;
+            if (los.u > 0.02 && los.u < 0.98 && los.dist < clearDist) return null;
+          }
           const peer = BG_PEERS[idx % BG_PEERS.length];
           const bgHeight = 0.94 + ((idx * 3) % 5) * 0.025;
           return (
@@ -692,13 +754,31 @@ export const DynamicStoryShort: React.FC = () => {
           let bodyLean: number | undefined;
           let expressions: Array<{atFrame: number; face: FaceId}> | undefined;
           if (isInThisTown) {
+            const los = pointToSegmentDistXZ(safePos, cam.pos, cam.lookAt);
+            if (isMacroInsert) {
+              if (los.u > 0.02 && los.u < 0.98 && los.dist < 1.5) return null;
+            } else if (char.id !== activeSubShot?.focusTarget && los.u > 0.04 && los.u < 0.96 && los.dist < 1.35) {
+              safePos = [
+                safePos[0] + los.perpX * 1.9,
+                safePos[1],
+                safePos[2] + los.perpZ * 1.9,
+              ];
+            }
+          }
+
+          if (isInThisTown) {
             const actorOverride = activeSubShot?.actorOverrides?.[char.id];
-            const effectivePose = actorOverride?.pose
+            const isSpeaking = beat.speaker === char.id;
+            const speakerActor = beat.speaker && beat.speaker !== 'narrator' ? beat.actors?.[beat.speaker] : undefined;
+            const speakerAssertive = speakerActor ? ASSERTIVE_POSES.has(sanitizePose(speakerActor.pose)) : false;
+
+            let effectivePose = actorOverride?.pose
               ? sanitizePose(actorOverride.pose)
               : sanitizePose(actor.pose);
-            if (actorOverride?.pose) {
-              activePoses = [{atFrame: 0, pose: effectivePose, blendFrames: 0}];
+            if (!isSpeaking && effectivePose === 'idle' && speakerAssertive) {
+              effectivePose = beat.scene === 'climax' || beat.scene === 'twist' ? 'shocked' : 'think';
             }
+
             const rawHeldProp =
               actorOverride?.heldProp !== undefined ? actorOverride.heldProp : actor.heldProp;
             heldProp = sanitizeHeldProp(rawHeldProp);
@@ -708,6 +788,26 @@ export const DynamicStoryShort: React.FC = () => {
               actor.eyelineTarget ??
               activeSubShot?.eyelineTarget ??
               (beat.speaker && beat.speaker !== char.id ? beat.speaker : null);
+
+            // Face-to-face partner body turning when stationary
+            if (!(actor.moveFrom && actor.moveTo) && targetKey && targetKey !== char.id && beat.actors?.[targetKey]) {
+              const partnerPos = sanitizeVec3(beat.actors[targetKey].pos, basePos);
+              const partnerYaw = Math.atan2(partnerPos[0] - safePos[0], partnerPos[2] - safePos[2]);
+              safeRotY = safeRotY + wrapAngleRad(partnerYaw - safeRotY) * 0.6;
+            }
+
+            // Intra-shot 2-keyframe pose progression inside each sub-shot
+            const peakPose = REACTIVE_PAIR_POSE[effectivePose];
+            if (peakPose && subEndFrame - subStartFrame >= 16) {
+              const midFrame = Math.round(subStartFrame + (subEndFrame - subStartFrame) * 0.45);
+              activePoses = [
+                {atFrame: subStartFrame, pose: effectivePose, blendFrames: 0},
+                {atFrame: midFrame, pose: peakPose, blendFrames: 8},
+              ];
+            } else if (actorOverride?.pose || effectivePose !== sanitizePose(actor.pose)) {
+              activePoses = [{atFrame: 0, pose: effectivePose, blendFrames: 0}];
+            }
+
             let desiredOffset: number;
             if (targetKey === 'offscreen_left') {
               desiredOffset = 0.42;
@@ -749,10 +849,10 @@ export const DynamicStoryShort: React.FC = () => {
             eyelineYawOffset = desiredOffset;
             headRotOffset = [0, 0, 0];
 
-            if (effectivePose === 'angry' || effectivePose === 'point' || effectivePose === 'shocked' || effectivePose === 'reach') {
-              bodyLean = 0.1;
-            } else if (effectivePose === 'scared') {
-              bodyLean = -0.08;
+            if (effectivePose === 'angry' || effectivePose === 'point' || effectivePose === 'reach' || (isSpeaking && ASSERTIVE_POSES.has(effectivePose))) {
+              bodyLean = 0.12;
+            } else if (effectivePose === 'scared' || effectivePose === 'shocked') {
+              bodyLean = -0.1;
             }
             if (actor.faceEnd) {
               expressions = [

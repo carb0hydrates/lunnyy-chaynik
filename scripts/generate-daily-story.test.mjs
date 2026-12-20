@@ -356,3 +356,23 @@ test('generateWithLengthRetry accepts any script in [70s, 120s], retries too-sho
   });
   assert.equal(res2.historyEntry.wordCount, 290);
 });
+
+test('in_this_town enforces >= 3 distinct locations across a 16-beat single-location input', () => {
+  const beats = Array.from({length: 16}, (_, i) => ({
+    scene: i === 0 ? 'hook' : i === 15 ? 'finale' : 'escalation',
+    speaker: i % 2 === 0 ? 'narrator' : 'mc',
+    text: `Beat ${i + 1} happens in this town with the glued ballot box.`,
+    location: 'RobloxTown_Day',
+    cameraPreset: i % 2 === 0 ? 'establishingWide' : 'closeUpCenter',
+  }));
+  const out = buildFilesFromGenerated(
+    {title: 'Multi Location Proof', beats},
+    town,
+    'RobloxTown_Day',
+    {},
+  );
+  const uniqueLocs = new Set(out.storyboard.beats.map((b) => b.location));
+  assert.ok(uniqueLocs.size >= 3, `Expected >= 3 distinct locations, got ${uniqueLocs.size}: ${[...uniqueLocs].join(', ')}`);
+  assert.equal(out.storyboard.beats[0].location, 'RobloxTown_Day');
+  assert.equal(out.storyboard.beats[15].location, 'RobloxTown_Day');
+});

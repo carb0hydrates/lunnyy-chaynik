@@ -362,13 +362,12 @@ jobs:
             exit 0
           fi
           VIDEO_FILE="out/dynamic-story.mp4"
-          SIZE=$(stat -c%s "$VIDEO_FILE")
-          if [ "$SIZE" -gt 50331648 ]; then
-            echo "MP4 is ${SIZE} bytes (>48MB) — encoding compact Telegram copy..."
-            ffmpeg -y -i "$VIDEO_FILE" -vf "scale=720:-2" -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 128k /tmp/tg-video.mp4
-            VIDEO_FILE="/tmp/tg-video.mp4"
-          fi
-          curl -fsS --max-time 180 -X POST "https://droidspace.tailcc7ade.ts.net/webhook/reel-done" \
+          echo "Encoding compact 720p Telegram copy for fast reliable delivery..."
+          ffmpeg -y -i "$VIDEO_FILE" -vf "scale=720:-2" -c:v libx264 -preset veryfast -crf 26 -c:a aac -b:a 128k /tmp/tg-video.mp4
+          VIDEO_FILE="/tmp/tg-video.mp4"
+          ls -lh "$VIDEO_FILE"
+          curl -fsS --connect-timeout 20 --max-time 180 --retry 2 --retry-delay 5 \
+            -X POST "https://droidspace.tailcc7ade.ts.net/webhook/reel-done" \
             -H "x-reel-secret: ${N8N_WEBHOOK_SECRET}" \
             -F "video=@${VIDEO_FILE};type=video/mp4" \
             -F "caption=🎬 <b>Reel Ready!</b> (Run #${{ github.run_number }})

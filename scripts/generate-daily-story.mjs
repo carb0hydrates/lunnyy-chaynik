@@ -1430,9 +1430,68 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
   const validActorIds = ['mc', 'rival', ...(hasAlly ? ['ally'] : []), ...(hasExtra ? ['extra'] : [])];
   let prevCamKey = null;
 
+  const resolveLocationId = (rawLoc, fallback) => {
+    if (typeof rawLoc === 'string' && LOCATION_PRESETS[rawLoc]) return rawLoc;
+    if (typeof rawLoc === 'string' && rawLoc.trim()) {
+      const needle = rawLoc.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const keys = Object.keys(LOCATION_PRESETS);
+      const exactBase = keys.find((k) => {
+        const base = (LOCATION_PRESETS[k]?.baseLocation || k.split('_')[0]).toLowerCase().replace(/[^a-z0-9]/g, '');
+        return base === needle || k.toLowerCase().replace(/[^a-z0-9]/g, '') === needle;
+      });
+      if (exactBase) return exactBase;
+      const partial = keys.find((k) => {
+        const base = (LOCATION_PRESETS[k]?.baseLocation || k.split('_')[0]).toLowerCase().replace(/[^a-z0-9]/g, '');
+        return needle.length >= 4 && (base.includes(needle) || needle.includes(base));
+      });
+      if (partial) return partial;
+    }
+    return fallback;
+  };
+
+  let beatLocations = boundedBeats.map((b) => resolveLocationId(b.location, startLocation));
+  if (isInThisTown && boundedBeats.length >= 4 && new Set(beatLocations).size < 3) {
+    const startBase = LOCATION_PRESETS[startLocation]?.baseLocation || startLocation.split('_')[0];
+    const allKeys = Object.keys(LOCATION_PRESETS);
+    const preferredBases = Array.isArray(genre?.preferredLocations) ? genre.preferredLocations : [];
+    const pickVariantForBase = (base) =>
+      allKeys.find((k) => k === `${base}_GoldenHour`) ||
+      allKeys.find((k) => k === `${base}_Day`) ||
+      allKeys.find((k) => (LOCATION_PRESETS[k]?.baseLocation || k.split('_')[0]) === base);
+
+    const extras = [];
+    const usedBases = new Set([startBase]);
+    for (const base of preferredBases) {
+      if (usedBases.has(base)) continue;
+      const v = pickVariantForBase(base);
+      if (v) {
+        extras.push(v);
+        usedBases.add(base);
+        if (extras.length >= 2) break;
+      }
+    }
+    for (const k of allKeys) {
+      if (extras.length >= 2) break;
+      const base = LOCATION_PRESETS[k]?.baseLocation || k.split('_')[0];
+      if (!usedBases.has(base)) {
+        extras.push(k);
+        usedBases.add(base);
+      }
+    }
+    const locB = extras[0] || startLocation;
+    const locC = extras[1] || locB;
+    const n = boundedBeats.length;
+    beatLocations = boundedBeats.map((_, i) => {
+      const r = i / n;
+      if (i === 0 || i === n - 1 || r < 0.25 || r >= 0.85) return startLocation;
+      if (r < 0.55) return locB;
+      return locC;
+    });
+  }
+
   boundedBeats.forEach((b, idx) => {
     const id = `beat_${idx + 1}`;
-    const locId = LOCATION_PRESETS[b.location] ? b.location : startLocation;
+    const locId = beatLocations[idx];
     locationsUsed.add(locId);
     const preset = LOCATION_PRESETS[locId];
 
