@@ -363,8 +363,9 @@ jobs:
           fi
           VIDEO_FILE="out/dynamic-story.mp4"
           ls -lh "$VIDEO_FILE"
-          curl -fsS --show-error --connect-timeout 20 --max-time 300 --retry 3 --retry-delay 5 --retry-all-errors \
+          curl -fsS --http1.1 --show-error --connect-timeout 20 --max-time 300 --retry 3 --retry-delay 5 --retry-all-errors \
             -X POST "https://droidspace.tailcc7ade.ts.net/webhook/reel-done" \
+            -H "Expect:" \
             -H "x-reel-secret: ${N8N_WEBHOOK_SECRET}" \
             -F "video=@${VIDEO_FILE};type=video/mp4" \
             -F "caption=🎬 <b>Reel Ready!</b> (Run #${{ github.run_number }})
