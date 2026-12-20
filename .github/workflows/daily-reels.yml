@@ -9,7 +9,7 @@ on:
         required: false
         default: ''
       genre:
-        description: 'Optional genre override (auto, teen_outsmart, workplace_drama, mystery_thriller, luxury_flex, school_drama, action_heist, comedy_chaos)'
+        description: 'Optional genre override (auto, teen_outsmart, workplace_drama, mystery_thriller, luxury_flex, school_drama, action_heist, comedy_chaos, in_this_town)'
         type: string
         required: false
         default: ''
