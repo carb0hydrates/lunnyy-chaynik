@@ -798,12 +798,93 @@ const REALISTIC_MOOD_PACKS = [
   ['WeekendHangout', 'Weekend Hangout', 'golden_hour', '#16a34a'],
 ];
 
+export const CINEMATIC_CAMERA_KEYS = [
+  'establishingWide',
+  'highAngleWide',
+  'overShoulderLeft',
+  'overShoulderRight',
+  'closeUpCenter',
+  'closeUpLeft',
+  'closeUpRight',
+  'lowAngleHero',
+  'dutchTension',
+  'centerMedium',
+  'leftMedium',
+  'rightMedium',
+];
+
+function buildCinematicCameras(base) {
+  const c = base.slots?.center?.pos ?? [0, 0, 0];
+  const l = base.slots?.left?.pos ?? [-2.8, 0, -1.2];
+  const r = base.slots?.right?.pos ?? [2.8, 0, -1.2];
+  const round2 = (n) => Math.round(n * 100) / 100;
+
+  return {
+    ...base.cameras,
+    closeUpCenter: {
+      start: {pos: [round2(c[0] + 0.35), 2.58, round2(c[2] + 3.0)], lookAt: [c[0], 2.45, c[2]], fov: 40},
+      end: {pos: [round2(c[0] - 0.15), 2.56, round2(c[2] + 2.65)], lookAt: [c[0], 2.48, c[2]], fov: 37},
+    },
+    closeUpLeft: {
+      start: {pos: [round2(l[0] + 1.15), 2.58, round2(l[2] + 2.75)], lookAt: [l[0], 2.45, l[2]], fov: 40},
+      end: {pos: [round2(l[0] + 0.85), 2.56, round2(l[2] + 2.45)], lookAt: [l[0], 2.48, l[2]], fov: 37},
+    },
+    closeUpRight: {
+      start: {pos: [round2(r[0] - 1.15), 2.58, round2(r[2] + 2.75)], lookAt: [r[0], 2.45, r[2]], fov: 40},
+      end: {pos: [round2(r[0] - 0.85), 2.56, round2(r[2] + 2.45)], lookAt: [r[0], 2.48, r[2]], fov: 37},
+    },
+    lowAngleHero: {
+      start: {pos: [round2(c[0] + 0.9), 1.18, round2(c[2] + 4.4)], lookAt: [c[0], 2.38, c[2]], fov: 52},
+      end: {pos: [round2(c[0] - 0.4), 1.12, round2(c[2] + 3.8)], lookAt: [c[0], 2.46, c[2]], fov: 48},
+    },
+    overShoulderLeft: {
+      start: {pos: [round2(l[0] - 0.6), 2.58, round2(l[2] + 1.75)], lookAt: [round2((c[0] + r[0]) * 0.5), 2.25, round2((c[2] + r[2]) * 0.5)], fov: 46},
+      end: {pos: [round2(l[0] - 0.35), 2.54, round2(l[2] + 1.45)], lookAt: [round2((c[0] + r[0]) * 0.5), 2.25, round2((c[2] + r[2]) * 0.5)], fov: 44},
+    },
+    overShoulderRight: {
+      start: {pos: [round2(r[0] + 0.6), 2.58, round2(r[2] + 1.75)], lookAt: [round2((c[0] + l[0]) * 0.5), 2.25, round2((c[2] + l[2]) * 0.5)], fov: 46},
+      end: {pos: [round2(r[0] + 0.35), 2.54, round2(r[2] + 1.45)], lookAt: [round2((c[0] + l[0]) * 0.5), 2.25, round2((c[2] + l[2]) * 0.5)], fov: 44},
+    },
+    highAngleWide: {
+      start: {pos: [round2(c[0] + 1.2), 5.4, round2(c[2] + 6.8)], lookAt: [0, 1.6, round2(c[2] - 1.5)], fov: 54},
+      end: {pos: [round2(c[0] - 1.0), 5.1, round2(c[2] + 6.2)], lookAt: [0, 1.6, round2(c[2] - 1.5)], fov: 51},
+    },
+    dutchTension: {
+      start: {pos: [round2(c[0] - 0.7), 2.3, round2(c[2] + 3.9)], lookAt: [c[0], 2.4, c[2]], fov: 46},
+      end: {pos: [round2(c[0] + 0.2), 2.48, round2(c[2] + 2.5)], lookAt: [c[0], 2.5, c[2]], fov: 36},
+    },
+  };
+}
+
+export function computeWalkEndpoints(slotPos, moveKind, isInterior = false) {
+  if (!Array.isArray(slotPos) || slotPos.length !== 3) return null;
+  const [x, y, z] = slotPos;
+  const maxX = isInterior ? 4.0 : 5.5;
+  const clampX = (v) => Math.round(Math.max(-maxX, Math.min(maxX, v)) * 100) / 100;
+  const round2 = (v) => Math.round(v * 100) / 100;
+  switch (moveKind) {
+    case 'enterLeft':
+      return {moveFrom: [clampX(x - 3.0), y, round2(z - 0.6)], moveTo: [x, y, z]};
+    case 'enterRight':
+      return {moveFrom: [clampX(x + 3.0), y, round2(z - 0.6)], moveTo: [x, y, z]};
+    case 'approachCenter':
+      return {moveFrom: [x, y, round2(z - 2.6)], moveTo: [x, y, z]};
+    case 'stepBack':
+      return {moveFrom: [x, y, round2(z + 0.6)], moveTo: [x, y, round2(z - 1.8)]};
+    case 'pace':
+      return {moveFrom: [clampX(x - 1.6), y, z], moveTo: [clampX(x + 1.4), y, z]};
+    default:
+      return null;
+  }
+}
+
 const VARIANT_PRESETS = {};
 const VARIANT_IDS = [];
 
 for (const baseLocation of BASE_LOCATION_IDS) {
   const base = BASE_LOCATION_PRESETS[baseLocation];
   if (!base) continue;
+  base.cameras = buildCinematicCameras(base);
   for (const [suffix, labelSuffix, mood, accentColor] of REALISTIC_MOOD_PACKS) {
     const id = `${baseLocation}_${suffix}`;
     VARIANT_IDS.push(id);
