@@ -60,8 +60,10 @@ import {evaluateWalkPath, type PoseKeyframeSpec, type PoseName} from '../animati
 import {
   CinematicCamera,
   ROOM_CAMERA_BOUNDS,
+  applyCameraBreathing,
   clampCameraShot,
   interpolateShot,
+  limitCameraDriftSpeed,
   stabilizeCameraPitch,
   type CameraShot,
   type RoomCameraId,
@@ -582,7 +584,9 @@ export const DynamicStoryShort: React.FC = () => {
     const subSpan = Math.max(0.05, nextStart - (activeSub.atProgress ?? 0));
     const subProgress = Math.max(0, Math.min(1, (progress - (activeSub.atProgress ?? 0)) / subSpan));
     const subStart = sanitizeCameraShot(activeSub.start, DEFAULT_CAMERA_SHOT);
-    const subEnd = sanitizeCameraShot(activeSub.end, subStart);
+    const rawSubEnd = sanitizeCameraShot(activeSub.end, subStart);
+    const subDurSec = (beatDuration * subSpan) / DYNAMIC_STORY_FPS;
+    const subEnd = limitCameraDriftSpeed(subStart, rawSubEnd, subDurSec, 0.9);
     cam = interpolateShot(subStart, subEnd, subProgress, {easing: 'smootherstep', damping: 0.25});
     if (typeof activeSub.shake === 'number' && activeSub.shake > 0) {
       const amp = activeSub.shake * 0.55;
@@ -597,7 +601,9 @@ export const DynamicStoryShort: React.FC = () => {
     }
   } else {
     const camStart = sanitizeCameraShot(beat.camera?.start, DEFAULT_CAMERA_SHOT);
-    const camEnd = sanitizeCameraShot(beat.camera?.end, camStart);
+    const rawCamEnd = sanitizeCameraShot(beat.camera?.end, camStart);
+    const beatDurSec = beatDuration / DYNAMIC_STORY_FPS;
+    const camEnd = limitCameraDriftSpeed(camStart, rawCamEnd, beatDurSec, 0.9);
     cam = interpolateShot(camStart, camEnd, progress, {
       easing: 'smootherstep',
       damping: 0.25,
@@ -608,6 +614,7 @@ export const DynamicStoryShort: React.FC = () => {
   const location: BaseLocationId = variant.baseLocation;
   const boundsKey = INTERIOR_BOUNDS_KEYS[location];
   cam = stabilizeCameraPitch(cam, 4.5, -4.5);
+  cam = applyCameraBreathing(cam, frame, DYNAMIC_STORY_FPS, 0.02);
   if (boundsKey) {
     cam = clampCameraShot(cam, {...ROOM_CAMERA_BOUNDS[boundsKey], margin: 0.45});
   }

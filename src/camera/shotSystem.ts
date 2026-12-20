@@ -641,6 +641,63 @@ export function stabilizeCameraPitch(
 }
 
 /**
+ * Limit camera pan/dolly travel speed so endpoints glide calmly at Gneef-matched
+ * speed (<= maxUnitsPerSec) instead of whipping across the room inside short sub-shots.
+ */
+export function limitCameraDriftSpeed(
+  start: CameraShot,
+  end: CameraShot,
+  durationSec: number,
+  maxUnitsPerSec = 0.9,
+): CameraShot {
+  const safeDur = Math.max(0.25, Number.isFinite(durationSec) ? durationSec : 1);
+  const maxTravel = Math.max(0.05, maxUnitsPerSec * safeDur);
+  const dx = end.pos[0] - start.pos[0];
+  const dy = end.pos[1] - start.pos[1];
+  const dz = end.pos[2] - start.pos[2];
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist <= maxTravel || dist < 1e-6) {
+    return end;
+  }
+  const s = maxTravel / dist;
+  return {
+    pos: [
+      start.pos[0] + dx * s,
+      start.pos[1] + dy * s,
+      start.pos[2] + dz * s,
+    ],
+    lookAt: [
+      lerpNum(start.lookAt[0], end.lookAt[0], s),
+      lerpNum(start.lookAt[1], end.lookAt[1], s),
+      lerpNum(start.lookAt[2], end.lookAt[2], s),
+    ],
+    fov: lerpNum(start.fov, end.fov, s),
+  };
+}
+
+/**
+ * Subtle deterministic dual-frequency organic breathing drift (zero roll)
+ * so held shots stay calmly alive without handheld jitter.
+ */
+export function applyCameraBreathing(
+  shot: CameraShot,
+  frame: number,
+  fps = 24,
+  amplitude = 0.022,
+): CameraShot {
+  const safeFps = Math.max(1, Number.isFinite(fps) ? fps : 24);
+  const t = (Number.isFinite(frame) ? frame : 0) / safeFps;
+  const amp = Math.max(0, Math.min(0.04, Number.isFinite(amplitude) ? amplitude : 0.022));
+  const bx = Math.sin(t * Math.PI * 2 * 0.28) * amp;
+  const by = Math.cos(t * Math.PI * 2 * 0.41) * amp * 0.75;
+  return {
+    pos: [shot.pos[0] + bx, shot.pos[1] + by, shot.pos[2]],
+    lookAt: [shot.lookAt[0] + bx * 0.35, shot.lookAt[1] + by * 0.35, shot.lookAt[2]],
+    fov: shot.fov,
+  };
+}
+
+/**
  * Drop-in Remotion ThreeCanvas camera controller that synchronously updates
  * position, lookAt, fov, locks camera.up = (0, 1, 0) for zero roll, and triggers `gl.render(scene, camera)` for frameloop="never".
  */
