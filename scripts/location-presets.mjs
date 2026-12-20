@@ -811,6 +811,7 @@ export const CINEMATIC_CAMERA_KEYS = [
   'centerMedium',
   'leftMedium',
   'rightMedium',
+  'macroPropInsert',
 ];
 
 function buildCinematicCameras(base) {
@@ -853,6 +854,81 @@ function buildCinematicCameras(base) {
       start: {pos: [round2(c[0] - 0.7), 2.3, round2(c[2] + 3.9)], lookAt: [c[0], 2.4, c[2]], fov: 46},
       end: {pos: [round2(c[0] + 0.2), 2.48, round2(c[2] + 2.5)], lookAt: [c[0], 2.5, c[2]], fov: 36},
     },
+    macroPropInsert: {
+      start: {pos: [round2(c[0] + 0.35), 2.05, round2(c[2] + 2.1)], lookAt: [c[0], 1.75, round2(c[2] - 0.5)], fov: 36},
+      end: {pos: [round2(c[0] + 0.15), 2.0, round2(c[2] + 1.65)], lookAt: [c[0], 1.72, round2(c[2] - 0.5)], fov: 33},
+    },
+  };
+}
+
+function clampToRoomBounds(pos, roomBounds) {
+  const round2 = (n) => Math.round(n * 100) / 100;
+  if (!roomBounds || typeof roomBounds !== 'object') {
+    return [round2(pos[0]), round2(pos[1]), round2(pos[2])];
+  }
+  const minX = Number.isFinite(roomBounds.minX) ? roomBounds.minX : -Infinity;
+  const maxX = Number.isFinite(roomBounds.maxX) ? roomBounds.maxX : Infinity;
+  const minY = Number.isFinite(roomBounds.minY) ? roomBounds.minY : -Infinity;
+  const maxY = Number.isFinite(roomBounds.maxY) ? roomBounds.maxY : Infinity;
+  const minZ = Number.isFinite(roomBounds.minZ) ? roomBounds.minZ : -Infinity;
+  const maxZ = Number.isFinite(roomBounds.maxZ) ? roomBounds.maxZ : Infinity;
+  return [
+    round2(Math.min(maxX, Math.max(minX, pos[0]))),
+    round2(Math.min(maxY, Math.max(minY, pos[1]))),
+    round2(Math.min(maxZ, Math.max(minZ, pos[2]))),
+  ];
+}
+
+export function computeTargetCamera({slotPos, propPos, cameraPreset = 'centerMedium', roomBounds = null} = {}) {
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const isPropShot =
+    cameraPreset === 'macroPropInsert' ||
+    (Array.isArray(propPos) && propPos.length === 3 && (!Array.isArray(slotPos) || slotPos.length !== 3));
+
+  const targetBase = isPropShot
+    ? Array.isArray(propPos) && propPos.length === 3
+      ? propPos
+      : [0, 0, -2.6]
+    : Array.isArray(slotPos) && slotPos.length === 3
+      ? slotPos
+      : [0, 0, 0];
+
+  const [tx, ty, tz] = targetBase;
+
+  if (isPropShot) {
+    // Frame readable prop face (center ~ ty + 1.15) in the upper 60% of the 9:16 screen (well above the 68% caption band).
+    const aimY = round2(ty <= 0.5 ? ty + 0.9 : ty - 0.25);
+    const startPos = clampToRoomBounds([tx + 0.25, aimY + 0.35, tz + 2.2], roomBounds);
+    const endPos = clampToRoomBounds([tx + 0.08, aimY + 0.3, tz + 1.7], roomBounds);
+    return {
+      start: {pos: startPos, lookAt: [round2(tx), aimY, round2(tz)], fov: 36},
+      end: {pos: endPos, lookAt: [round2(tx), round2(aimY + 0.02), round2(tz)], fov: 33},
+    };
+  }
+
+  // Actor-targeted shots: aim at chest/head (y ~ 1.75-2.25, shifted slightly down so subject sits in top 60% of 9:16).
+  const PRESET_RIGS = {
+    closeUpCenter: {s: [0.35, 2.35, 2.8, 1.95, 40], e: [-0.15, 2.3, 2.45, 1.98, 37]},
+    closeUpLeft: {s: [1.0, 2.35, 2.6, 1.95, 40], e: [0.7, 2.3, 2.25, 1.98, 37]},
+    closeUpRight: {s: [-1.0, 2.35, 2.6, 1.95, 40], e: [-0.7, 2.3, 2.25, 1.98, 37]},
+    overShoulderLeft: {s: [-1.45, 2.38, 3.1, 1.9, 44], e: [-1.1, 2.32, 2.75, 1.92, 41]},
+    overShoulderRight: {s: [1.45, 2.38, 3.1, 1.9, 44], e: [1.1, 2.32, 2.75, 1.92, 41]},
+    lowAngleHero: {s: [0.85, 1.25, 4.1, 1.95, 50], e: [-0.35, 1.18, 3.55, 2.02, 46]},
+    dutchTension: {s: [-0.65, 2.2, 3.5, 1.9, 46], e: [0.25, 2.32, 2.4, 1.96, 36]},
+    highAngleWide: {s: [1.1, 4.6, 6.2, 1.75, 54], e: [-0.9, 4.3, 5.6, 1.75, 51]},
+    establishingWide: {s: [0.8, 3.6, 6.8, 1.8, 54], e: [-0.7, 3.35, 6.1, 1.82, 52]},
+    leftMedium: {s: [1.15, 2.55, 4.2, 1.85, 46], e: [0.7, 2.45, 3.7, 1.88, 44]},
+    rightMedium: {s: [-1.15, 2.55, 4.2, 1.85, 46], e: [-0.7, 2.45, 3.7, 1.88, 44]},
+    centerMedium: {s: [0.9, 2.55, 4.5, 1.85, 46], e: [-0.55, 2.45, 4.0, 1.88, 44]},
+  };
+
+  const rig = PRESET_RIGS[cameraPreset] || PRESET_RIGS.centerMedium;
+  const startPos = clampToRoomBounds([tx + rig.s[0], ty + rig.s[1], tz + rig.s[2]], roomBounds);
+  const endPos = clampToRoomBounds([tx + rig.e[0], ty + rig.e[1], tz + rig.e[2]], roomBounds);
+
+  return {
+    start: {pos: startPos, lookAt: [round2(tx), round2(ty + rig.s[3]), round2(tz)], fov: rig.s[4]},
+    end: {pos: endPos, lookAt: [round2(tx), round2(ty + rig.e[3]), round2(tz)], fov: rig.e[4]},
   };
 }
 

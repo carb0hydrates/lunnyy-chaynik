@@ -13,7 +13,12 @@ export type PoseName =
   | 'angry'
   | 'sad'
   | 'nod'
-  | 'crossedArms';
+  | 'crossedArms'
+  | 'paint'
+  | 'holdUp'
+  | 'reach'
+  | 'crouch'
+  | 'peek';
 
 export type Vec3Tuple = [number, number, number];
 
@@ -513,6 +518,72 @@ export function evaluatePose(
         rightShoulderRot: [-0.32, 0, -0.08],
         leftHipRot: [-1.45, 0, 0.06],
         rightHipRot: [-1.45, 0, -0.06],
+      };
+    }
+
+    case 'paint': {
+      const strokeX = Math.sin(t * 3.8);
+      const strokeY = Math.sin(t * 7.6) * 0.5;
+      return {
+        torsoPosOffset: [0, Math.sin(t * 1.9) * 0.014, 0.04],
+        torsoRot: [0.09, -0.12 + strokeX * 0.06, strokeX * 0.02],
+        neckRot: [-0.05 + strokeY * 0.05, 0.1 + strokeX * 0.08, 0],
+        leftShoulderRot: [-0.18, 0.06, 0.1],
+        rightShoulderRot: [-1.25 + strokeY * 0.22, -0.12 + strokeX * 0.28, -0.12],
+        leftHipRot: [-0.04, 0, 0.03],
+        rightHipRot: [0.05, 0, -0.03],
+      };
+    }
+
+    case 'holdUp': {
+      const bob = Math.sin(t * 2.2) * 0.04;
+      return {
+        torsoPosOffset: [0, 0.02 + Math.sin(t * 1.8) * 0.012, 0],
+        torsoRot: [-0.05, -0.1, -0.02],
+        neckRot: [-0.12 + bob * 0.25, 0.08, 0.02],
+        leftShoulderRot: [0.08, 0, 0.09],
+        rightShoulderRot: [-2.12 + bob, -0.08, -0.16],
+        leftHipRot: [-0.02, 0, 0.02],
+        rightHipRot: [0.03, 0, -0.02],
+      };
+    }
+
+    case 'reach': {
+      const pulse = Math.sin(t * 2.8) * 0.035;
+      return {
+        torsoPosOffset: [0, Math.sin(t * 1.6) * 0.01, 0.08],
+        torsoRot: [0.18, -0.12, 0],
+        neckRot: [-0.12, 0.08, 0],
+        leftShoulderRot: [0.22, 0, 0.1],
+        rightShoulderRot: [-1.52 + pulse, 0.08, -0.05],
+        leftHipRot: [-0.12, 0, 0.03],
+        rightHipRot: [0.14, 0, -0.03],
+      };
+    }
+
+    case 'crouch': {
+      const breath = Math.sin(t * 2.1) * 0.015;
+      return {
+        torsoPosOffset: [0, -0.68 + breath, 0.08],
+        torsoRot: [0.34, Math.sin(t * 0.8) * 0.03, 0],
+        neckRot: [-0.24, Math.sin(t * 1.0) * 0.07, 0],
+        leftShoulderRot: [-0.46 + breath, 0.08, 0.12],
+        rightShoulderRot: [-0.62 - breath, -0.08, -0.12],
+        leftHipRot: [-0.95, 0, 0.06],
+        rightHipRot: [-0.72, 0, -0.06],
+      };
+    }
+
+    case 'peek': {
+      const sway = Math.sin(t * 1.7) * 0.03;
+      return {
+        torsoPosOffset: [0.12 + sway, -0.08, 0.06],
+        torsoRot: [0.12, -0.16, 0.14 + sway * 0.5],
+        neckRot: [-0.06, 0.22 + sway, -0.1],
+        leftShoulderRot: [-0.24, 0.12, 0.12],
+        rightShoulderRot: [-0.88 + sway, -0.18, -0.14],
+        leftHipRot: [-0.06, 0, 0.04],
+        rightHipRot: [0.06, 0, -0.04],
       };
     }
 

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {LOCATION_PRESETS, LOCATION_IDS, BASE_LOCATION_IDS, CINEMATIC_CAMERA_KEYS, computeWalkEndpoints} from './location-presets.mjs';
+import {LOCATION_PRESETS, LOCATION_IDS, BASE_LOCATION_IDS, CINEMATIC_CAMERA_KEYS, computeWalkEndpoints, computeTargetCamera} from './location-presets.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -164,6 +164,21 @@ const VALID_MODULAR_PROPS = [
   'bulletin_board',
   'locker_bank',
   'trash_bin',
+  'easel_canvas',
+  'sticky_note',
+  'newspaper',
+  'framed_portrait',
+  'sign_plaque',
+  'giant_lock',
+];
+
+export const VALID_HELD_PROPS = [
+  'brush',
+  'corkboard',
+  'note',
+  'key',
+  'flashlight',
+  'lock',
 ];
 
 const VALID_FACES = [
@@ -204,6 +219,11 @@ const VALID_POSES = [
   'sad',
   'nod',
   'crossedArms',
+  'paint',
+  'holdUp',
+  'reach',
+  'crouch',
+  'peek',
 ];
 
 const VALID_SFX = [
@@ -416,6 +436,71 @@ function clampNum(v, min, max, fallback) {
 
 function sanitizeHex(v, fallback) {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : fallback;
+}
+
+const BANNED_NOVELTY_HAT_RE = /cone|party|traffic|novelty|swirly|cake|sombrero|plant/i;
+
+function isBannedNoveltyHat(hatPath) {
+  return typeof hatPath === 'string' && BANNED_NOVELTY_HAT_RE.test(hatPath);
+}
+
+function sanitizeEyelineTarget(raw, validActorIds, selfId = null) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (s && s !== 'camera_lens') {
+    if (s === 'prop' || s === 'offscreen_left' || s === 'offscreen_right') return s;
+    if (Array.isArray(validActorIds) && validActorIds.includes(s) && s !== selfId) return s;
+  }
+  const other = Array.isArray(validActorIds) ? validActorIds.find((id) => id !== selfId) : null;
+  return other || 'offscreen_right';
+}
+
+function sanitizeStoryPalette(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    primary: sanitizeHex(src.primary, '#1e293b'),
+    accent: sanitizeHex(src.accent, '#f59e0b'),
+    shadow: sanitizeHex(src.shadow, '#0f172a'),
+  };
+}
+
+function sanitizeHeroProps(rawProps) {
+  if (!Array.isArray(rawProps)) return [];
+  return rawProps
+    .filter((p) => p && typeof p === 'object' && VALID_MODULAR_PROPS.includes(p.type))
+    .slice(0, 4)
+    .map((p, idx) => {
+      const defaultPos =
+        idx === 0
+          ? [-2.6, 0, -3.2]
+          : idx === 1
+            ? [2.6, 0, -3.2]
+            : idx === 2
+              ? [0, 0, -3.8]
+              : [0, 0, -4.6];
+      const rawPos = Array.isArray(p.position) && p.position.length === 3 ? p.position : defaultPos;
+      let px = clampNum(rawPos[0], -7.5, 7.5, defaultPos[0]);
+      const py = clampNum(rawPos[1], 0, 2.5, defaultPos[1]);
+      let pz = clampNum(rawPos[2], -8.5, 3.0, defaultPos[2]);
+      if (Math.abs(px) < 1.8 && pz > -2.4) {
+        px = px < 0 ? -2.4 : 2.4;
+        pz = -3.0;
+      }
+      const id = sanitizeText(p.id, `hero_prop_${idx + 1}`).replace(/\s+/g, '_').slice(0, 32);
+      const insertText = Array.isArray(p.insertText)
+        ? p.insertText
+            .map((line) => sanitizeText(String(line ?? ''), '').slice(0, 36))
+            .filter(Boolean)
+            .slice(0, 4)
+        : [];
+      return {
+        id,
+        type: p.type,
+        position: [px, py, pz],
+        scale: clampNum(p.scale, 0.6, 1.5, 1.0),
+        color: sanitizeHex(p.color, '#f59e0b'),
+        insertText,
+      };
+    });
 }
 
 const VALID_MOVES = ['enterLeft', 'enterRight', 'approachCenter', 'stepBack', 'pace', 'none'];
@@ -763,7 +848,6 @@ function buildInThisTownPrompt({
   minWordsWindow,
   maxWordsWindow,
   charIdsDesc,
-  castPresetHint,
   recentSummary,
   availableLocations,
   moodRule,
@@ -774,41 +858,58 @@ function buildInThisTownPrompt({
     ? `Start Beat 1 in "${startLocation}".`
     : `Pick Beat 1's "location" from the allowed list to MATCH the story premise (never pick MayorsVault for a school or town street premise; default to a RobloxTown or SchoolExterior variant if unsure).`;
 
-  return `You are an elite viral 9:16 Roblox Shorts director replicating the signature "Gneef" storytelling style.
+  return `You are a 1-of-1 viral 9:16 Roblox Shorts director mastering the signature "Gneef" storytelling style.
 Genre: ${genre.label} (${genre.id}) | Story tone: ${storyTone} | Ending style: ${endingStyle}
 Story premise: ${topicHint}
 STRICT HUMAN-ONLY R6 CAST: Every character MUST be human (archetype: "human"). Never include robots, demons, angels, monsters, SCP anomalies, or non-human anatomy.
-${castPresetHint}
+STRICT PG-13 RULE: ZERO deaths, kidnapping, hanging, gore, or self-harm.
+STRICT NO-SLOP VISUAL RULE: ZERO VFX overlays, ZERO CSS/WebGL color-grade filters, ZERO 2D insert cards, ZERO floating UI popups/badges/emojis.
 
-DO NOT REPEAT THESE RECENT VIDEOS (make the plot, characters, locations, and visual vibe completely different):
+DO NOT REPEAT THESE RECENT VIDEOS (make the plot, characters, locations, palette, and props completely different):
 ${recentSummary || '(none yet)'}
 
-1. STORY STRUCTURE & PACING (70 to 120 seconds):
-   - Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling anywhere between ${minWordsWindow} and ${maxWordsWindow} words (70 seconds to 2 minutes of speech; Beat 1 is ${genre.beat1Max || 16} words or fewer; final beat is 25 words or fewer). Any script in this 70s–120s range is great.
-   - ${genre.hookRule}
-   - ${genre.mcRule}
-   - ${genre.arcRule}
+1. STORY STRUCTURE & PACING (STRICTLY 70 to 120 seconds):
+   - Generate ${durationConfig.minBeatsPrompt} to ${durationConfig.maxBeatsPrompt} beats totaling strictly between ${minWordsWindow} and ${maxWordsWindow} words (70 to 120 seconds at 4.4-4.6 w/s with am_adam_helium; Beat 1 is ${genre.beat1Max || 16} words or fewer; final beat is 25 words or fewer).
+   - Narrative blueprint:
+     * Open Beat 1 with "In this world..." or "In this town..." naming the absurd visual rule immediately.
+     * Follow with "You see," explaining how daily life works under the rule.
+     * Escalate through 3-4 concrete rules or consequences.
+     * Plant 2+ specific visual clues BEFORE 40% of the story (shown on a heroProp or heldProp).
+     * Land an ironic PG-13 twist that pays off the planted clues.
    - Simple, punchy spoken English teens say out loud. NO Unicode emojis anywhere.
 
-2. CHARACTERS & LOCATIONS:
-   - Define ${charIdsDesc}. Each character MUST have "archetype": "human", distinct "outfit" (${VALID_OUTFITS.join(', ')}), "hair" (${VALID_HAIRS.join(', ')}), optional "hatPath" (${VALID_HATS.slice(0, 14).join(', ')}), and "heightScale" (0.92 to 1.08). The hero ("mc") keeps ONE outfit all video.
+2. ROLE-CLEAN CAST & STORY PALETTE:
+   - Define ${charIdsDesc}. Each character MUST have "archetype": "human", distinct role-matched "outfit" (${VALID_OUTFITS.join(', ')}), "hair" (${VALID_HAIRS.join(', ')}), "hatPath" (default null; ONLY set a hat if strictly role-required like Police_Hat_14.glb — NEVER use traffic cones, party cones, cake, sombrero, or novelty hats), and "heightScale" (0.92 to 1.08). The hero ("mc") keeps ONE outfit all video.
+   - Define "storyPalette": {"primary": "#hex", "accent": "#hex", "shadow": "#hex"} cohesive with the story mood (applied to props and wardrobe, never as a screen filter).
    - ${startLocRule} Use 2 to 4 fitting locations across the story, returning to Beat 1's landmark in the Finale.
    - Use ONLY these location IDs: ${availableLocations.join(', ')}.
 
-3. CAMERA DIRECTION & FAST CUT RHYTHM (NO STATIC MUGSHOTS):
-   - NEVER use the same cameraPreset twice in a row.
-   - Every beat MUST set BOTH "cameraPreset" AND a mid-beat cut "cutToCamera" (triggers at ~55% of the beat for a reaction or angle change) from: ${CINEMATIC_CAMERA_KEYS.join(', ')}.
-   - Hook (Beat 1): "establishingWide" -> "closeUpCenter".
-   - Dialogue: "overShoulderLeft"/"overShoulderRight" -> "closeUpLeft"/"closeUpRight"/"closeUpCenter" reaction.
-   - Authority/Threat: "lowAngleHero". Climax/Twist: "closeUpCenter" -> "dutchTension" with "shake": true.
+3. HERO PROPS WITH READABLE IN-WORLD TEXT & LITERAL NOUN MATCHING:
+   - Define 1 to 4 recurring "heroProps" from: ${VALID_MODULAR_PROPS.join(', ')}.
+   - Every heroProp MUST include "id", "type", "position": [x,y,z], "scale" (0.6-1.5), "color", and "insertText" (array of 1-4 short readable lines printed directly on the 3D prop — no 2D overlay cards).
+   - LITERAL NOUN MATCHING: Whenever narration names an object (easel, portrait, lock, newspaper, sticky note, sign plaque, key, brush, flashlight, corkboard), show that exact heroProp or heldProp in that shot.
 
-4. CHARACTER ACTIONS, LOCOMOTION & MID-BEAT ACTING:
+4. TARGET-LOCKED SUB-SHOTS & 3/4 EYELINES (1.8-3.0s PER SHOT):
+   - Every beat MUST include a "shots" array of 2 to 3 sub-shots (1.8-3.0s each) for fast, crisp cut rhythm.
+   - NEVER repeat the same "cameraPreset" back-to-back across adjacent shots or beats.
+   - Allowed "cameraPreset" values: ${CINEMATIC_CAMERA_KEYS.join(', ')} (use "macroPropInsert" whenever highlighting a heroProp's insertText clue!).
+   - Every shot MUST specify:
+     * "focusTarget": actor id ("mc", "rival", "ally", "extra") OR a heroProp "id".
+     * "eyelineTarget": NEVER "camera_lens"! Only another actor id, "prop", "offscreen_left", or "offscreen_right".
+     * Optional "shake": true on climax/twist impact shots.
+     * Optional "actorOverrides": {"mc": {"pose": "holdUp", "heldProp": "key", "eyelineTarget": "rival", "face": "shocked"}}.
+   - Also set beat-level "cameraPreset" and "cutToCamera" matching the first two shots.
+
+5. CHARACTER ACTIONS, HELD PROPS & VERB POSES:
    - Use ONLY these character slots: "center", "left", "right", "back". Each actor in a beat MUST have a DIFFERENT slot.
-   - Characters must ACT and MOVE, not stand frozen. For any beat where a character enters, approaches, flees, or paces, set "<role>Move" ("mcMove", "rivalMove", "allyMove") to one of: ${VALID_MOVES.join(', ')} (with pose "walk" or "run").
-   - For reaction/reveal beats, set "<role>FaceEnd" (e.g. "mcFaceEnd", "rivalFaceEnd") to a second face from VALID_FACES that triggers mid-beat when the camera cuts.
-   - Valid poses: ${VALID_POSES.join(', ')}. Valid faces: ${VALID_FACES.join(', ')}. Valid sfx: ${VALID_SFX.join(', ')}.
+   - Characters must ACT and MOVE with verb poses: ${VALID_POSES.join(', ')}.
+   - Optional "<role>HeldProp" from: ${VALID_HELD_PROPS.join(', ')}.
+   - Optional "<role>EyelineTarget" (NEVER "camera_lens": only another actor id, "prop", "offscreen_left", or "offscreen_right").
+   - Optional "<role>Move" from: ${VALID_MOVES.join(', ')} (with pose "walk" or "run").
+   - Optional "<role>FaceEnd" from VALID_FACES for mid-beat reaction changes.
+   - Valid faces: ${VALID_FACES.join(', ')}. Valid sfx: ${VALID_SFX.join(', ')}.
 
-5. MOOD & 3D PROPS:
+6. MOOD & 3D PROPS:
    - ${moodRule}
    - Include 1 to 2 visible mid-ground 3D "sceneProps" from: ${VALID_MODULAR_PROPS.join(', ')}.
 
@@ -816,8 +917,13 @@ Return ONLY valid JSON matching this structure (no markdown fences):
 {
   "title": "Short punchy title under 70 chars",
   "description": "1-2 sentence caption with #roblox #robloxstory #shorts",
+  "storyPalette": {"primary": "#1e3a5f", "accent": "#f59e0b", "shadow": "#0f172a"},
+  "heroProps": [
+    {"id": "rule_plaque", "type": "sign_plaque", "position": [-2.6, 0, -3.2], "scale": 1.1, "color": "#f59e0b", "insertText": ["TOWN RULE #1", "NEVER LIE", "AFTER MIDNIGHT"]},
+    {"id": "clue_note", "type": "sticky_note", "position": [2.6, 0, -3.0], "scale": 1.0, "color": "#facc15", "insertText": ["VAULT KEY", "BEHIND EASEL"]}
+  ],
   "sceneProps": [
-    {"type": "bulletin_board", "position": [-2.8, 0, -3.6], "scale": 1.0, "color": "#f59e0b"}
+    {"type": "easel_canvas", "position": [-2.8, 0, -3.6], "scale": 1.0, "color": "#f59e0b"}
   ],
   "characters": [
     {"id": "mc", "name": "Kael", "archetype": "human", "outfit": "Street_Hoodie_Green", "hair": "Black_Messy_Anime", "hatPath": null, "heightScale": 1.0, "wearingShades": false},
@@ -829,16 +935,20 @@ Return ONLY valid JSON matching this structure (no markdown fences):
       "id": "hook_1",
       "scene": "hook",
       "speaker": "narrator",
-      "text": "In our town, the weather vane points at whoever is planning something bad.",
+      "text": "In this town, a golden sign plaque lights up whenever someone breaks a promise.",
       "sfx": "boom",
       "location": "${startLocation}",
       "mood": "${timeOfDay === 'auto' ? 'day' : timeOfDay === 'morning' ? 'day' : timeOfDay}",
       "cameraPreset": "establishingWide",
-      "cutToCamera": "closeUpCenter",
+      "cutToCamera": "macroPropInsert",
       "shake": false,
-      "mcSlot": "center", "mcPose": "walk", "mcMove": "approachCenter", "mcFace": "neutral", "mcFaceEnd": "shocked",
-      "rivalSlot": "right", "rivalPose": "crossedArms", "rivalMove": "none", "rivalFace": "smug",
-      "allySlot": "left", "allyPose": "idle", "allyMove": "none", "allyFace": "ohMy"
+      "shots": [
+        {"cameraPreset": "establishingWide", "focusTarget": "mc", "eyelineTarget": "rival"},
+        {"cameraPreset": "macroPropInsert", "focusTarget": "rule_plaque", "eyelineTarget": "prop", "actorOverrides": {"mc": {"pose": "point", "eyelineTarget": "prop"}}}
+      ],
+      "mcSlot": "center", "mcPose": "walk", "mcMove": "approachCenter", "mcHeldProp": "note", "mcEyelineTarget": "rival", "mcFace": "neutral", "mcFaceEnd": "shocked",
+      "rivalSlot": "right", "rivalPose": "crossedArms", "rivalMove": "none", "rivalEyelineTarget": "mc", "rivalFace": "smug",
+      "allySlot": "left", "allyPose": "peek", "allyMove": "none", "allyEyelineTarget": "prop", "allyFace": "ohMy"
     }
   ]
 }`;
@@ -1182,13 +1292,16 @@ async function callOpenRouter(apiKey, prompt, model, deadline) {
   return text;
 }
 
-function sanitizeCharacterDef(raw, fallbackId, fallbackName, defaultShades = false, presetConfig = null) {
-  const hatPath =
+function sanitizeCharacterDef(raw, fallbackId, fallbackName, defaultShades = false, presetConfig = null, isInThisTown = false) {
+  let hatPath =
     typeof raw?.hatPath === 'string' && VALID_HATS.includes(raw.hatPath)
       ? raw.hatPath
       : presetConfig?.hatPath && VALID_HATS.includes(presetConfig.hatPath)
         ? presetConfig.hatPath
         : null;
+  if (isInThisTown && (!hatPath || isBannedNoveltyHat(hatPath) || isBannedNoveltyHat(raw?.hatPath))) {
+    hatPath = null;
+  }
 
   const outfit = pick(
     raw?.outfit,
@@ -1274,19 +1387,20 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
     extraDef = gen.characters.extra || null;
   }
 
+  const isInThisTown = genre?.id === 'in_this_town';
   const chosenPresets = options.chosenPresets || [];
   const characters = [
-    sanitizeCharacterDef(mcDef, 'mc', 'Kael', false, chosenPresets[0] || null),
-    sanitizeCharacterDef(rivalDef, 'rival', 'Vex', false, chosenPresets[1] || null),
+    sanitizeCharacterDef(mcDef, 'mc', 'Kael', false, isInThisTown ? null : (chosenPresets[0] || null), isInThisTown),
+    sanitizeCharacterDef(rivalDef, 'rival', 'Vex', false, isInThisTown ? null : (chosenPresets[1] || null), isInThisTown),
   ];
   if (characterCount >= 3) {
     characters.push(
-      sanitizeCharacterDef(allyDef, 'ally', 'Nora', false, chosenPresets[2] || null),
+      sanitizeCharacterDef(allyDef, 'ally', 'Nora', false, isInThisTown ? null : (chosenPresets[2] || null), isInThisTown),
     );
   }
   if (characterCount >= 4) {
     characters.push(
-      sanitizeCharacterDef(extraDef || {}, 'extra', 'Zane', false, chosenPresets[3] || null),
+      sanitizeCharacterDef(extraDef || {}, 'extra', 'Zane', false, isInThisTown ? null : (chosenPresets[3] || null), isInThisTown),
     );
   }
 
@@ -1307,11 +1421,13 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
     _sanitizedText: sanitizeText(b.text, 'Wait until you see what happened next.'),
   }));
 
-  const isInThisTown = genre?.id === 'in_this_town';
   const topSceneProps = sanitizeSceneProps(gen.sceneProps, isInThisTown);
+  const storyPalette = isInThisTown ? sanitizeStoryPalette(gen.storyPalette) : undefined;
+  const heroProps = isInThisTown ? sanitizeHeroProps(gen.heroProps) : undefined;
   const locationsUsed = new Set();
   const hasAlly = characterCount >= 3;
   const hasExtra = characterCount >= 4;
+  const validActorIds = ['mc', 'rival', ...(hasAlly ? ['ally'] : []), ...(hasExtra ? ['extra'] : [])];
   let prevCamKey = null;
 
   boundedBeats.forEach((b, idx) => {
@@ -1335,37 +1451,158 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
     const rivalSlot = claimSlot(b.rivalSlot, ['right', 'left', 'center', 'back']);
     const allySlot = hasAlly ? claimSlot(b.allySlot, ['left', 'back', 'right', 'center']) : null;
     const extraSlot = hasExtra ? claimSlot(b.extraSlot, ['back', 'right', 'left', 'center']) : null;
-
-    let camKey = preset.cameras[b.cameraPreset] ? b.cameraPreset : 'establishingWide';
-    if (isInThisTown) {
-      if (camKey === prevCamKey) {
-        const rotation = ['closeUpCenter', 'overShoulderRight', 'lowAngleHero', 'overShoulderLeft', 'highAngleWide', 'closeUpLeft'];
-        camKey = rotation.find((k) => k !== prevCamKey && preset.cameras[k]) || camKey;
-      }
-      prevCamKey = camKey;
-    }
-    const cam = preset.cameras[camKey];
-
-    let subShots;
-    if (isInThisTown) {
-      const cutCandidates = ['closeUpCenter', 'closeUpLeft', 'closeUpRight', 'overShoulderRight', 'lowAngleHero', 'dutchTension'];
-      let cutKey =
-        preset.cameras[b.cutToCamera] && b.cutToCamera !== camKey
-          ? b.cutToCamera
-          : cutCandidates.find((k) => k !== camKey && preset.cameras[k]) || camKey;
-      const cutCam = preset.cameras[cutKey] || cam;
-      const isTense = b.shake === true || b.scene === 'twist' || b.scene === 'climax' || cutKey === 'dutchTension';
-      subShots = [
-        {atProgress: 0, start: cam.start, end: cam.end, ...(b.shake === true ? {shake: 0.03} : {})},
-        {atProgress: 0.54, start: cutCam.start, end: cutCam.end, ...(isTense ? {shake: 0.035} : {})},
-      ];
-    }
+    const roleSlotMap = {
+      mc: mcSlot,
+      rival: rivalSlot,
+      ...(allySlot ? {ally: allySlot} : {}),
+      ...(extraSlot ? {extra: extraSlot} : {}),
+    };
 
     const validSpeakers = ['narrator', 'mc', 'rival'];
     if (hasAlly) validSpeakers.push('ally');
     if (hasExtra) validSpeakers.push('extra');
     const speaker = validSpeakers.includes(b.speaker) ? b.speaker : 'narrator';
     const pitchBoost = speaker === 'rival' ? 0.96 : speaker === 'mc' ? 1.04 : 1.0;
+
+    let camKey = preset.cameras[b.cameraPreset] ? b.cameraPreset : 'establishingWide';
+    let cam = preset.cameras[camKey];
+    let subShots;
+
+    if (isInThisTown) {
+      const resolveFocusTarget = (rawFocus, fallbackRole = 'mc') => {
+        const key = typeof rawFocus === 'string' ? rawFocus.trim() : '';
+        const propMatch = heroProps.find((p) => p.id === key || p.type === key);
+        if (propMatch) {
+          return {focusTarget: propMatch.id, slotPos: null, propPos: propMatch.position};
+        }
+        if (key && roleSlotMap[key] && preset.slots[roleSlotMap[key]]) {
+          return {focusTarget: key, slotPos: preset.slots[roleSlotMap[key]].pos, propPos: null};
+        }
+        const role = roleSlotMap[fallbackRole] ? fallbackRole : 'mc';
+        return {
+          focusTarget: role,
+          slotPos: preset.slots[roleSlotMap[role]]?.pos || preset.slots.center?.pos || [0, 0, 0],
+          propPos: null,
+        };
+      };
+
+      const rotation = ['closeUpCenter', 'overShoulderRight', 'lowAngleHero', 'overShoulderLeft', 'highAngleWide', 'closeUpLeft', 'macroPropInsert'];
+      const ensureNoRepeat = (desired) => {
+        let next = CINEMATIC_CAMERA_KEYS.includes(desired) && preset.cameras[desired] ? desired : rotation[0];
+        if (next === prevCamKey) {
+          next = rotation.find((k) => k !== prevCamKey && preset.cameras[k]) || next;
+        }
+        prevCamKey = next;
+        return next;
+      };
+
+      const sanitizeActorOverrides = (rawOverrides) => {
+        if (!rawOverrides || typeof rawOverrides !== 'object' || Array.isArray(rawOverrides)) return undefined;
+        const cleaned = {};
+        for (const role of validActorIds) {
+          const ov = rawOverrides[role];
+          if (!ov || typeof ov !== 'object') continue;
+          const entry = {};
+          if (typeof ov.pose === 'string' && VALID_POSES.includes(ov.pose)) entry.pose = ov.pose;
+          if (typeof ov.face === 'string' && VALID_FACES.includes(ov.face)) entry.face = ov.face;
+          if (typeof ov.heldProp === 'string' && VALID_HELD_PROPS.includes(ov.heldProp)) entry.heldProp = ov.heldProp;
+          if (typeof ov.eyelineTarget === 'string') {
+            entry.eyelineTarget = sanitizeEyelineTarget(ov.eyelineTarget, validActorIds, role);
+          }
+          if (Object.keys(entry).length > 0) cleaned[role] = entry;
+        }
+        return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+      };
+
+      const rawShots = Array.isArray(b.shots)
+        ? b.shots.filter((s) => s && typeof s === 'object').slice(0, 4)
+        : [];
+
+      const isTenseBeat = b.shake === true || b.scene === 'twist' || b.scene === 'climax';
+      const defaultFocusRole = speaker !== 'narrator' && roleSlotMap[speaker] ? speaker : 'mc';
+
+      if (rawShots.length > 0) {
+        subShots = rawShots.map((s, sIdx) => {
+          const shotCamKey = ensureNoRepeat(s.cameraPreset || (sIdx === 0 ? b.cameraPreset : b.cutToCamera));
+          const focus = resolveFocusTarget(
+            s.focusTarget,
+            shotCamKey === 'macroPropInsert' && heroProps[0] ? heroProps[0].id : defaultFocusRole,
+          );
+          const targeted = computeTargetCamera({
+            slotPos: focus.slotPos,
+            propPos: focus.propPos,
+            cameraPreset: shotCamKey,
+            roomBounds: preset.roomBounds || null,
+          });
+          const eyelineTarget = sanitizeEyelineTarget(
+            s.eyelineTarget,
+            validActorIds,
+            focus.propPos ? null : focus.focusTarget,
+          );
+          const actorOverrides = sanitizeActorOverrides(s.actorOverrides);
+          const atProgress = sIdx === 0 ? 0 : Math.round((sIdx / rawShots.length) * 100) / 100;
+          const shouldShake = s.shake === true || (sIdx === rawShots.length - 1 && (isTenseBeat || shotCamKey === 'dutchTension'));
+          return {
+            atProgress,
+            cameraPreset: shotCamKey,
+            focusTarget: focus.focusTarget,
+            eyelineTarget,
+            start: targeted.start,
+            end: targeted.end,
+            ...(shouldShake ? {shake: sIdx === 0 ? 0.03 : 0.035} : {}),
+            ...(actorOverrides ? {actorOverrides} : {}),
+          };
+        });
+      } else {
+        // Backward-compatible fallback for b.cameraPreset / b.cutToCamera
+        const firstCamKey = ensureNoRepeat(b.cameraPreset);
+        const cutCandidates = ['closeUpCenter', 'closeUpLeft', 'closeUpRight', 'overShoulderRight', 'lowAngleHero', 'dutchTension'];
+        const desiredCut =
+          preset.cameras[b.cutToCamera] && b.cutToCamera !== firstCamKey
+            ? b.cutToCamera
+            : cutCandidates.find((k) => k !== firstCamKey && preset.cameras[k]) || firstCamKey;
+        const secondCamKey = ensureNoRepeat(desiredCut);
+
+        const firstFocus = resolveFocusTarget(b.focusTarget, defaultFocusRole);
+        const secondFocus = resolveFocusTarget(b.cutFocusTarget || b.focusTarget, defaultFocusRole);
+        const cam1 = computeTargetCamera({
+          slotPos: firstFocus.slotPos,
+          propPos: firstFocus.propPos,
+          cameraPreset: firstCamKey,
+          roomBounds: preset.roomBounds || null,
+        });
+        const cam2 = computeTargetCamera({
+          slotPos: secondFocus.slotPos,
+          propPos: secondFocus.propPos,
+          cameraPreset: secondCamKey,
+          roomBounds: preset.roomBounds || null,
+        });
+        const isTense = isTenseBeat || secondCamKey === 'dutchTension';
+        subShots = [
+          {
+            atProgress: 0,
+            cameraPreset: firstCamKey,
+            focusTarget: firstFocus.focusTarget,
+            eyelineTarget: sanitizeEyelineTarget(b.eyelineTarget, validActorIds, firstFocus.propPos ? null : firstFocus.focusTarget),
+            start: cam1.start,
+            end: cam1.end,
+            ...(b.shake === true ? {shake: 0.03} : {}),
+          },
+          {
+            atProgress: 0.54,
+            cameraPreset: secondCamKey,
+            focusTarget: secondFocus.focusTarget,
+            eyelineTarget: sanitizeEyelineTarget(b.cutEyelineTarget || b.eyelineTarget, validActorIds, secondFocus.propPos ? null : secondFocus.focusTarget),
+            start: cam2.start,
+            end: cam2.end,
+            ...(isTense ? {shake: 0.035} : {}),
+          },
+        ];
+      }
+
+      camKey = subShots[0].cameraPreset;
+      cam = {start: subShots[0].start, end: subShots[0].end};
+    }
 
     ttsBeats.push({
       id,
@@ -1412,6 +1649,11 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
         if (typeof rawFaceEnd === 'string' && VALID_FACES.includes(rawFaceEnd) && rawFaceEnd !== face) {
           baseActor.faceEnd = rawFaceEnd;
         }
+        const rawHeldProp = b[`${role}HeldProp`];
+        if (typeof rawHeldProp === 'string' && VALID_HELD_PROPS.includes(rawHeldProp)) {
+          baseActor.heldProp = rawHeldProp;
+        }
+        baseActor.eyelineTarget = sanitizeEyelineTarget(b[`${role}EyelineTarget`], validActorIds, role);
       }
       return baseActor;
     };
@@ -1477,6 +1719,7 @@ export function buildFilesFromGenerated(gen, genre, startLocation, options = {})
       storyTone,
       cameraStyle,
       bgSeedBase,
+      ...(isInThisTown ? {storyPalette, heroProps} : {}),
       sceneProps: topSceneProps,
       characters,
       beats: storyboardBeats,

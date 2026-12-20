@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GENRE_CATALOG,
+  VALID_HELD_PROPS,
   buildFilesFromGenerated,
   generateWithLengthRetry,
   pickTheme,
   resolveTargetSeconds,
 } from './generate-daily-story.mjs';
-import {BASE_LOCATION_IDS} from './location-presets.mjs';
+import {BASE_LOCATION_IDS, CINEMATIC_CAMERA_KEYS, computeTargetCamera} from './location-presets.mjs';
 
 const town = GENRE_CATALOG.find((g) => g.id === 'in_this_town');
 
@@ -97,20 +98,174 @@ test('in_this_town storyboard adds subShots, walk paths, faceEnd, anti-repeat ca
   };
 
   const out = buildFilesFromGenerated(sampleGen, town, 'RobloxTown_Day', {});
-  assert.equal(out.storyboard.storyPalette, undefined);
+  assert.deepEqual(out.storyboard.storyPalette, {primary: '#1e293b', accent: '#f59e0b', shadow: '#0f172a'});
+  assert.deepEqual(out.storyboard.heroProps, []);
   assert.equal(out.storyboard.beats.length, 2);
 
   const b1 = out.storyboard.beats[0];
   assert.equal(b1.subShots.length, 2);
   assert.equal(b1.subShots[0].atProgress, 0);
   assert.equal(b1.subShots[1].atProgress, 0.54);
+  assert.notEqual(b1.subShots[0].eyelineTarget, 'camera_lens');
+  assert.notEqual(b1.subShots[1].eyelineTarget, 'camera_lens');
   assert.equal(b1.lighting, undefined);
   assert.equal(b1.insertCard, undefined);
   assert.ok(Array.isArray(b1.actors.mc.moveFrom) && Array.isArray(b1.actors.mc.moveTo));
   assert.equal(b1.actors.mc.faceEnd, 'shocked');
+  assert.notEqual(b1.actors.mc.eyelineTarget, 'camera_lens');
 
   const b2 = out.storyboard.beats[1];
   assert.notDeepEqual(b2.camera, b1.camera, 'anti-repeat must rotate away from repeated establishingWide');
+  assert.notEqual(b2.subShots[0].cameraPreset, b1.subShots[1].cameraPreset, 'anti-repeat must rotate across beats');
+});
+
+test('in_this_town strips forced presets and bans cone/novelty hats', () => {
+  const sampleGen = {
+    title: 'Role Clean Cast',
+    characters: [
+      {id: 'mc', name: 'Kael', outfit: 'Street_Hoodie_Green', hair: 'Black_Messy_Anime', hatPath: 'assets/accessories/hats/Traffic_Cone_99.glb'},
+      {id: 'rival', name: 'Vex', outfit: 'Police_Blue', hair: 'Bacon_Brown', hatPath: 'assets/accessories/hats/Police_Hat_14.glb'},
+      {id: 'ally', name: 'Nora', outfit: 'School_Blazer_Girl', hair: 'Blonde_Bob', hatPath: 'assets/accessories/hats/Cake_13.glb'},
+    ],
+    beats: [
+      {
+        scene: 'hook',
+        speaker: 'narrator',
+        text: 'In this town, every promise is written on a wooden sign plaque.',
+        location: 'RobloxTown_Day',
+        mcSlot: 'center', mcPose: 'holdUp', mcHeldProp: 'key', mcFace: 'neutral',
+        rivalSlot: 'right', rivalPose: 'crossedArms', rivalFace: 'smug',
+        allySlot: 'left', allyPose: 'peek', allyFace: 'ohMy',
+      },
+    ],
+  };
+  const noisyPresets = [
+    {id: 'preset_cone', hatPath: 'assets/accessories/hats/Sombrero_08.glb', outfit: 'Chef_Checkered'},
+    {id: 'preset_party', hatPath: 'assets/accessories/hats/Swirly_Rainbow_28.glb', outfit: 'Worker_HiVis'},
+    {id: 'preset_cake', hatPath: 'assets/accessories/hats/Cake_13.glb', outfit: 'Pilot_Captain'},
+  ];
+  const out = buildFilesFromGenerated(sampleGen, town, 'RobloxTown_Day', {chosenPresets: noisyPresets});
+  assert.equal(out.storyboard.characters[0].presetId, undefined);
+  assert.equal(out.storyboard.characters[0].hatPath, null);
+  assert.equal(out.storyboard.characters[0].outfit, 'Street_Hoodie_Green');
+  assert.equal(out.storyboard.characters[1].hatPath, 'assets/accessories/hats/Police_Hat_14.glb');
+  assert.equal(out.storyboard.characters[2].hatPath, null);
+});
+
+test('in_this_town supports shots[], heroProps insertText, heldProp, and bans camera_lens eyelines', () => {
+  const sampleGen = {
+    title: 'The Locked Easel',
+    storyPalette: {primary: '#112233', accent: '#ffaa00', shadow: '#0a0f1a'},
+    heroProps: [
+      {
+        id: 'easel_1',
+        type: 'easel_canvas',
+        position: [-2.4, 0, -3.1],
+        scale: 1.15,
+        color: '#f59e0b',
+        insertText: ['LINE 1', 'LINE 2', 'LINE 3', 'LINE 4', 'LINE 5 DROPPED'],
+      },
+      {
+        id: 'lock_1',
+        type: 'giant_lock',
+        position: [0.5, 0, -0.5], // too close to center -> pushed to midground
+        scale: 1.0,
+        color: '#ef4444',
+        insertText: ['CLUE: 0412'],
+      },
+    ],
+    beats: [
+      {
+        scene: 'hook',
+        speaker: 'narrator',
+        text: 'In this town, whatever you paint on an easel canvas becomes real.',
+        location: 'SchoolClassroom_Day',
+        shots: [
+          {cameraPreset: 'establishingWide', focusTarget: 'mc', eyelineTarget: 'camera_lens'},
+          {
+            cameraPreset: 'macroPropInsert',
+            focusTarget: 'easel_1',
+            eyelineTarget: 'prop',
+            actorOverrides: {
+              mc: {pose: 'paint', heldProp: 'brush', eyelineTarget: 'camera_lens', face: 'woah'},
+            },
+          },
+          {cameraPreset: 'macroPropInsert', focusTarget: 'lock_1', eyelineTarget: 'prop'}, // repeats -> rotated
+        ],
+        mcSlot: 'center', mcPose: 'paint', mcHeldProp: 'brush', mcEyelineTarget: 'camera_lens', mcFace: 'neutral',
+        rivalSlot: 'right', rivalPose: 'reach', rivalHeldProp: 'invalid_prop', rivalEyelineTarget: 'mc', rivalFace: 'angry',
+        allySlot: 'left', allyPose: 'crouch', allyHeldProp: 'flashlight', allyEyelineTarget: 'prop', allyFace: 'scared',
+      },
+    ],
+  };
+
+  const out = buildFilesFromGenerated(sampleGen, town, 'SchoolClassroom_Day', {});
+  assert.deepEqual(out.storyboard.storyPalette, {primary: '#112233', accent: '#ffaa00', shadow: '#0a0f1a'});
+  assert.equal(out.storyboard.heroProps.length, 2);
+  assert.equal(out.storyboard.heroProps[0].insertText.length, 4);
+  assert.equal(out.storyboard.heroProps[0].type, 'easel_canvas');
+  assert.equal(out.storyboard.heroProps[1].type, 'giant_lock');
+
+  const b1 = out.storyboard.beats[0];
+  assert.equal(b1.subShots.length, 3);
+  assert.equal(b1.subShots[1].cameraPreset, 'macroPropInsert');
+  assert.equal(b1.subShots[1].focusTarget, 'easel_1');
+  assert.notEqual(b1.subShots[0].eyelineTarget, 'camera_lens');
+  assert.notEqual(b1.subShots[1].actorOverrides.mc.eyelineTarget, 'camera_lens');
+  assert.equal(b1.subShots[1].actorOverrides.mc.pose, 'paint');
+  assert.equal(b1.subShots[1].actorOverrides.mc.heldProp, 'brush');
+  assert.notEqual(b1.subShots[2].cameraPreset, b1.subShots[1].cameraPreset);
+
+  assert.equal(b1.actors.mc.heldProp, 'brush');
+  assert.ok(VALID_HELD_PROPS.includes(b1.actors.mc.heldProp));
+  assert.notEqual(b1.actors.mc.eyelineTarget, 'camera_lens');
+  assert.equal(b1.actors.rival.heldProp, undefined);
+  assert.equal(b1.actors.ally.heldProp, 'flashlight');
+});
+
+test('computeTargetCamera clamps inside roomBounds and frames actor in upper 60%', () => {
+  assert.ok(CINEMATIC_CAMERA_KEYS.includes('macroPropInsert'));
+  const bounds = {minX: -3.2, maxX: 3.2, minY: 1.2, maxY: 3.6, minZ: -4.0, maxZ: 4.0};
+  const cam = computeTargetCamera({
+    slotPos: [2.8, 0, 2.5],
+    cameraPreset: 'establishingWide',
+    roomBounds: bounds,
+  });
+  for (const kf of [cam.start, cam.end]) {
+    assert.ok(kf.pos[0] >= bounds.minX && kf.pos[0] <= bounds.maxX, `x out of bounds: ${kf.pos[0]}`);
+    assert.ok(kf.pos[1] >= bounds.minY && kf.pos[1] <= bounds.maxY, `y out of bounds: ${kf.pos[1]}`);
+    assert.ok(kf.pos[2] >= bounds.minZ && kf.pos[2] <= bounds.maxZ, `z out of bounds: ${kf.pos[2]}`);
+    assert.ok(kf.lookAt[1] >= 1.75 && kf.lookAt[1] <= 2.25, `lookAt.y should target chest/head: ${kf.lookAt[1]}`);
+  }
+
+  const propCam = computeTargetCamera({
+    propPos: [-2.4, 0, -3.1],
+    cameraPreset: 'macroPropInsert',
+    roomBounds: bounds,
+  });
+  assert.equal(propCam.start.lookAt[0], -2.4);
+  assert.equal(propCam.start.lookAt[2], -3.1);
+  assert.ok(propCam.start.pos[2] >= bounds.minZ && propCam.start.pos[2] <= bounds.maxZ);
+  // Verify exact 9:16 screenY projection of focal prop center (py + 1.15) is inside [0.08, 0.62]
+  for (const kf of [propCam.start, propCam.end]) {
+    const f = [kf.lookAt[0] - kf.pos[0], kf.lookAt[1] - kf.pos[1], kf.lookAt[2] - kf.pos[2]];
+    const flen = Math.hypot(...f);
+    const fn = f.map((v) => v / flen);
+    const r = [-fn[2], 0, fn[0]];
+    const rlen = Math.hypot(...r);
+    const rn = r.map((v) => v / rlen);
+    const u = [
+      rn[1] * fn[2] - rn[2] * fn[1],
+      rn[2] * fn[0] - rn[0] * fn[2],
+      rn[0] * fn[1] - rn[1] * fn[0],
+    ];
+    const p = [-2.4 - kf.pos[0], 1.15 - kf.pos[1], -3.1 - kf.pos[2]];
+    const pz = p[0] * fn[0] + p[1] * fn[1] + p[2] * fn[2];
+    const py = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
+    const ndcY = py / (pz * Math.tan((kf.fov * Math.PI) / 360));
+    const screenY = (1 - ndcY) / 2;
+    assert.ok(screenY >= 0.08 && screenY <= 0.62, `macroPropInsert screenY out of safe range: ${screenY}`);
+  }
 });
 
 test('non-in_this_town genres stay untouched (no subShots, lighting, insertCard, moveFrom, faceEnd)', () => {
@@ -133,12 +288,15 @@ test('non-in_this_town genres stay untouched (no subShots, lighting, insertCard,
   };
   const out = buildFilesFromGenerated(sampleGen, other, 'SchoolHallway_Day', {});
   assert.equal(out.storyboard.storyPalette, undefined);
+  assert.equal(out.storyboard.heroProps, undefined);
   const b1 = out.storyboard.beats[0];
   assert.equal(b1.subShots, undefined);
   assert.equal(b1.lighting, undefined);
   assert.equal(b1.insertCard, undefined);
   assert.equal(b1.actors.mc.moveFrom, undefined);
   assert.equal(b1.actors.mc.faceEnd, undefined);
+  assert.equal(b1.actors.mc.heldProp, undefined);
+  assert.equal(b1.actors.mc.eyelineTarget, undefined);
 });
 
 test('generateWithLengthRetry accepts any script in [70s, 120s], retries too-short/too-long, and keeps closest', async () => {

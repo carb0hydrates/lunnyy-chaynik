@@ -623,11 +623,13 @@ export const CinematicCamera: React.FC<CameraShot> = ({pos, lookAt, fov}) => {
     }
     camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
     camera.updateProjectionMatrix();
-    const renderFn = scene.userData.__renderPostProcessing as (() => void) | undefined;
-    if (renderFn) {
-      renderFn();
-    } else {
-      gl.render(scene, camera);
+    if (!scene.userData.__deferRender) {
+      const renderFn = scene.userData.__renderPostProcessing as (() => void) | undefined;
+      if (renderFn) {
+        renderFn();
+      } else {
+        gl.render(scene, camera);
+      }
     }
   }, [camera, gl, scene, pos[0], pos[1], pos[2], lookAt[0], lookAt[1], lookAt[2], fov]);
   return null;

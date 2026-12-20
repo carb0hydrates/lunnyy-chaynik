@@ -108,11 +108,13 @@ export const RobloxSkybox: React.FC<RobloxSkyboxProps> = ({
     scene.environmentIntensity =
       mode === 'night' ? 0.25 : mode === 'sunset' ? 0.5 : mode === 'alert' ? 0.3 : 0.45;
     if (skyTex && skyTex.url === url) {
-      const renderFn = scene.userData.__renderPostProcessing as (() => void) | undefined;
-      if (renderFn) {
-        renderFn();
-      } else {
-        gl.render(scene, camera);
+      if (!scene.userData.__deferRender) {
+        const renderFn = scene.userData.__renderPostProcessing as (() => void) | undefined;
+        if (renderFn) {
+          renderFn();
+        } else {
+          gl.render(scene, camera);
+        }
       }
       if (pendingRef.current !== null) {
         const h = pendingRef.current;
@@ -216,7 +218,7 @@ export const RobloxSkybox: React.FC<RobloxSkyboxProps> = ({
       {/* Panoramic 360 Sky Dome */}
       {skyTex && (
         <mesh rotation={[0, rotY, 0]} scale={[-1, 1, 1]}>
-          <sphereGeometry args={[120, 40, 24]} />
+          <sphereGeometry args={[120, IS_FAST_RENDER ? 20 : 40, IS_FAST_RENDER ? 12 : 24]} />
           <meshBasicMaterial
             map={skyTex.tex}
             color={preset.domeTint}

@@ -260,6 +260,51 @@ function getClothBumpTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
+let cachedContactShadow: {
+  geo: THREE.PlaneGeometry;
+  mat: THREE.MeshBasicMaterial;
+} | null = null;
+function getContactShadowResources(): {
+  geo: THREE.PlaneGeometry;
+  mat: THREE.MeshBasicMaterial;
+} | null {
+  if (cachedContactShadow) return cachedContactShadow;
+  if (typeof document === 'undefined') return null;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(
+    size * 0.5,
+    size * 0.5,
+    0,
+    size * 0.5,
+    size * 0.5,
+    size * 0.5,
+  );
+  grad.addColorStop(0, 'rgba(0,0,0,0.42)');
+  grad.addColorStop(0.55, 'rgba(0,0,0,0.18)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  cachedContactShadow = {
+    geo: new THREE.PlaneGeometry(2.1, 2.1),
+    mat: new THREE.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+    }),
+  };
+  return cachedContactShadow;
+}
+
 const gltfPromiseCache = new Map<string, Promise<GLTF>>();
 const texPromiseCache = new Map<string, Promise<THREE.Texture>>();
 
@@ -377,6 +422,83 @@ export type CharacterArchetype =
   | 'scp_anomaly'
   | 'cyborg';
 
+export type HeldPropType =
+  | 'brush'
+  | 'corkboard'
+  | 'note'
+  | 'key'
+  | 'flashlight'
+  | 'lock';
+
+function createHeldPropGroup(prop: HeldPropType): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'AttachedHeldProp';
+  const addPart = (
+    geo: THREE.BufferGeometry,
+    color: string,
+    pos: [number, number, number],
+    rot: [number, number, number] = [0, 0, 0],
+    opts?: {metalness?: number; roughness?: number; emissive?: string; emissiveIntensity?: number},
+  ) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      metalness: opts?.metalness ?? 0.08,
+      roughness: opts?.roughness ?? 0.65,
+      emissive: opts?.emissive,
+      emissiveIntensity: opts?.emissiveIntensity ?? 0,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.rotation.set(rot[0], rot[1], rot[2]);
+    g.add(mesh);
+  };
+
+  switch (prop) {
+    case 'brush': {
+      // Handle pointing forward from the hand
+      addPart(new THREE.CylinderGeometry(0.055, 0.075, 0.95, 8), '#8b5a2b', [0, -0.05, 0.42], [Math.PI * 0.5, 0, 0], {roughness: 0.72});
+      addPart(new THREE.CylinderGeometry(0.08, 0.075, 0.16, 8), '#cbd5e1', [0, -0.05, 0.92], [Math.PI * 0.5, 0, 0], {metalness: 0.8, roughness: 0.25});
+      addPart(new THREE.BoxGeometry(0.24, 0.07, 0.24), '#d6c5a3', [0, -0.05, 1.1], [0, 0, 0], {roughness: 0.92});
+      addPart(new THREE.BoxGeometry(0.25, 0.075, 0.09), '#ef4444', [0, -0.05, 1.21], [0, 0, 0], {roughness: 0.48});
+      break;
+    }
+    case 'corkboard': {
+      addPart(new THREE.BoxGeometry(1.18, 0.86, 0.07), '#6b4226', [0, 0.1, 0.34], [-0.12, 0, 0], {roughness: 0.78});
+      addPart(new THREE.BoxGeometry(1.02, 0.7, 0.08), '#c19a6b', [0, 0.1, 0.345], [-0.12, 0, 0], {roughness: 0.94});
+      addPart(new THREE.BoxGeometry(0.28, 0.32, 0.025), '#fef9c3', [-0.22, 0.16, 0.39], [-0.12, 0, 0.08], {roughness: 0.88});
+      addPart(new THREE.BoxGeometry(0.26, 0.22, 0.025), '#fde68a', [0.2, 0.02, 0.39], [-0.12, 0, -0.1], {roughness: 0.88});
+      break;
+    }
+    case 'note': {
+      addPart(new THREE.BoxGeometry(0.54, 0.66, 0.03), '#fef3c7', [0, 0.04, 0.28], [-0.18, 0, 0.04], {roughness: 0.9});
+      addPart(new THREE.BoxGeometry(0.36, 0.035, 0.034), '#334155', [0, 0.2, 0.285], [-0.18, 0, 0.04], {roughness: 0.8});
+      addPart(new THREE.BoxGeometry(0.32, 0.03, 0.034), '#475569', [-0.02, 0.08, 0.285], [-0.18, 0, 0.04], {roughness: 0.8});
+      addPart(new THREE.BoxGeometry(0.28, 0.03, 0.034), '#475569', [-0.04, -0.04, 0.285], [-0.18, 0, 0.04], {roughness: 0.8});
+      break;
+    }
+    case 'key': {
+      addPart(new THREE.TorusGeometry(0.16, 0.045, 8, 14), '#facc15', [0, 0, 0.16], [0, Math.PI * 0.5, 0], {metalness: 0.85, roughness: 0.25});
+      addPart(new THREE.CylinderGeometry(0.04, 0.04, 0.68, 8), '#eab308', [0, 0, 0.62], [Math.PI * 0.5, 0, 0], {metalness: 0.85, roughness: 0.25});
+      addPart(new THREE.BoxGeometry(0.06, 0.16, 0.1), '#eab308', [0, -0.09, 0.84], [0, 0, 0], {metalness: 0.85, roughness: 0.25});
+      addPart(new THREE.BoxGeometry(0.06, 0.11, 0.08), '#eab308', [0, -0.07, 0.72], [0, 0, 0], {metalness: 0.85, roughness: 0.25});
+      break;
+    }
+    case 'flashlight': {
+      addPart(new THREE.CylinderGeometry(0.09, 0.09, 0.64, 10), '#1e293b', [0, -0.02, 0.28], [Math.PI * 0.5, 0, 0], {metalness: 0.45, roughness: 0.42});
+      addPart(new THREE.CylinderGeometry(0.145, 0.095, 0.2, 10), '#475569', [0, -0.02, 0.66], [Math.PI * 0.5, 0, 0], {metalness: 0.65, roughness: 0.3});
+      addPart(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 10), '#fef9c3', [0, -0.02, 0.76], [Math.PI * 0.5, 0, 0], {emissive: '#fef08a', emissiveIntensity: 1.6, roughness: 0.2});
+      break;
+    }
+    case 'lock': {
+      addPart(new THREE.BoxGeometry(0.46, 0.44, 0.24), '#64748b', [0, -0.06, 0.24], [0, 0, 0], {metalness: 0.78, roughness: 0.3});
+      addPart(new THREE.TorusGeometry(0.15, 0.042, 8, 14, Math.PI), '#cbd5e1', [0, 0.16, 0.24], [0, 0, 0], {metalness: 0.88, roughness: 0.22});
+      addPart(new THREE.BoxGeometry(0.07, 0.14, 0.04), '#0f172a', [0, -0.08, 0.365], [0, 0, 0], {roughness: 0.9});
+      break;
+    }
+  }
+  return g;
+}
+
 export interface RobloxSeedCharacterProps {
   outfit: OutfitId;
   hair?: HairId | null;
@@ -419,6 +541,10 @@ export interface RobloxSeedCharacterProps {
   customAnatomy?: Partial<CustomAnatomySpec>;
   /** Optional vertical/overall height multiplier for human characters (default 1.0) */
   heightScale?: number;
+  /** Optional lightweight 3D prop attached inside the right hand/arm pivot */
+  heldProp?: HeldPropType | null;
+  /** Optional cinematic 3/4 eyeline yaw offset (radians, clamped to [-0.55, 0.55]) */
+  eyelineYawOffset?: number;
 }
 
 function resolveActiveFace(
@@ -478,6 +604,8 @@ export const RobloxSeedCharacter: React.FC<RobloxSeedCharacterProps> = ({
   surfaceLines = !IS_FAST_RENDER,
   customAnatomy,
   heightScale = 1.0,
+  heldProp = null,
+  eyelineYawOffset = 0,
 }) => {
   // Never route 'human' (or omitted default) to non-human CustomCharacterRig models
   const useCustomRig =
@@ -1643,6 +1771,46 @@ export const RobloxSeedCharacter: React.FC<RobloxSeedCharacterProps> = ({
     };
   }, [loaded]);
 
+  // Attach or swap lightweight 3D held prop inside the right arm pivot (no body GLB reload needed)
+  useLayoutEffect(() => {
+    if (!loaded) return;
+    const rightArm =
+      loaded.body.getObjectByName('Right Arm') ??
+      loaded.body.getObjectByName('RightArm') ??
+      loaded.body.getObjectByName('RightShoulder');
+    if (!rightArm) return;
+    const existing = rightArm.getObjectByName('AttachedHeldProp');
+    if (existing) {
+      rightArm.remove(existing);
+      existing.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          if (child.material instanceof THREE.Material) {
+            child.material.dispose();
+          }
+        }
+      });
+    }
+    if (!heldProp) return;
+    const propGroup = createHeldPropGroup(heldProp);
+    if (rightArm instanceof THREE.Mesh && rightArm.geometry) {
+      rightArm.geometry.computeBoundingBox();
+      const ab = rightArm.geometry.boundingBox;
+      if (ab) {
+        const aSize = new THREE.Vector3();
+        const aCenter = new THREE.Vector3();
+        ab.getSize(aSize);
+        ab.getCenter(aCenter);
+        propGroup.position.set(aCenter.x, aCenter.y - aSize.y * 0.5 - 0.08, aCenter.z + 0.14);
+      } else {
+        propGroup.position.set(0, -1.0, 0.14);
+      }
+    } else {
+      propGroup.position.set(0, -1.3, 0.14);
+    }
+    rightArm.add(propGroup);
+  }, [loaded, heldProp]);
+
   // Apply deterministic pose synchronously (with smooth keyframe blending if `poses` is provided)
   useLayoutEffect(() => {
     if (!joints) return;
@@ -1677,9 +1845,13 @@ export const RobloxSeedCharacter: React.FC<RobloxSeedCharacterProps> = ({
       joints.torso.rotation.set(p.torsoRot[0] + bodyLean, p.torsoRot[1], p.torsoRot[2]);
     }
     if (joints.neck) {
+      const clampedEyelineYaw = Math.max(
+        -0.55,
+        Math.min(0.55, Number.isFinite(eyelineYawOffset) ? eyelineYawOffset : 0),
+      );
       joints.neck.rotation.set(
         p.neckRot[0] + headRotOffset[0],
-        p.neckRot[1] + headRotOffset[1],
+        p.neckRot[1] + headRotOffset[1] + clampedEyelineYaw,
         p.neckRot[2] + headRotOffset[2],
       );
     }
@@ -1696,11 +1868,13 @@ export const RobloxSeedCharacter: React.FC<RobloxSeedCharacterProps> = ({
       joints.rHip.rotation.set(p.rightHipRot[0], p.rightHipRot[1], p.rightHipRot[2]);
     }
 
-    const renderFn = scene.userData.__renderPostProcessing as (() => void) | undefined;
-    if (renderFn) {
-      renderFn();
-    } else {
-      gl.render(scene, camera);
+    if (!scene.userData.__deferRender) {
+      const renderFn = scene.userData.__renderPostProcessing as (() => void) | undefined;
+      if (renderFn) {
+        renderFn();
+      } else {
+        gl.render(scene, camera);
+      }
     }
 
     const faceReady = !faceUrl || loadedFace.url === faceUrl;
@@ -1724,6 +1898,8 @@ export const RobloxSeedCharacter: React.FC<RobloxSeedCharacterProps> = ({
     headRotOffset[0],
     headRotOffset[1],
     headRotOffset[2],
+    eyelineYawOffset,
+    heldProp,
     gl,
     scene,
     camera,
@@ -1757,10 +1933,20 @@ export const RobloxSeedCharacter: React.FC<RobloxSeedCharacterProps> = ({
     return null;
   }
 
+  const contactShadow = getContactShadowResources();
+
   return (
     <group position={position} rotation={rotation} scale={scale * heightScale}>
       <primitive object={loaded.body} />
-      {rimLight && (
+      {contactShadow && (
+        <mesh
+          geometry={contactShadow.geo}
+          material={contactShadow.mat}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.02, 0]}
+        />
+      )}
+      {rimLight && !IS_FAST_RENDER && (
         <pointLight position={[0, 4.6, -2.2]} color="#dbeafe" intensity={6.5} distance={6.5} />
       )}
     </group>

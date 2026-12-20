@@ -1,4 +1,5 @@
-import React, {useMemo} from 'react';
+import React, {useLayoutEffect, useMemo} from 'react';
+import {useThree} from '@react-three/fiber';
 import {
   AbsoluteFill,
   Audio,
@@ -33,9 +34,14 @@ import {
 import {type SkyMode} from '../components/RobloxSkybox';
 import {
   RobloxSeedCharacter,
+  type HeldPropType,
   type RobloxSeedCharacterProps,
 } from '../components/RobloxSeedCharacter';
 import {ModularSceneProps, type ModularPropSpec} from '../components/ModularSceneProps';
+import {
+  StoryPaletteProvider,
+  type StoryPaletteConfig,
+} from '../materials/robloxMaterials';
 import {FloatingHeadNumber} from '../components/FloatingHeadNumber';
 import {ShortsHUD, type CaptionCue, type CaptionStyle} from '../components/ShortsHUD';
 import {IS_FAST_RENDER} from '../config/renderMode';
@@ -121,7 +127,36 @@ const VALID_POSES = new Set<PoseName>([
   'sad',
   'nod',
   'crossedArms',
+  'paint',
+  'holdUp',
+  'reach',
+  'crouch',
+  'peek',
 ]);
+
+const VALID_HELD_PROPS = new Set<HeldPropType>([
+  'brush',
+  'corkboard',
+  'note',
+  'key',
+  'flashlight',
+  'lock',
+]);
+
+const MIN_EYELINE_ANGLE_RAD = 0.36; // ~20.6 deg (>= 18 deg guarantee away from lens)
+
+function sanitizeHeldProp(prop: unknown): HeldPropType | null {
+  return typeof prop === 'string' && VALID_HELD_PROPS.has(prop as HeldPropType)
+    ? (prop as HeldPropType)
+    : null;
+}
+
+function wrapAngleRad(a: number): number {
+  const twoPi = Math.PI * 2;
+  let r = ((a + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
+  if (r < -Math.PI) r += twoPi;
+  return r;
+}
 
 const DEFAULT_CAMERA_SHOT: CameraShot = {
   pos: [0.8, 4.2, 7.6],
@@ -206,6 +241,14 @@ interface ActorBeatState {
   moveTo?: [number, number, number];
   headNumber?: string | number;
   headNumberColor?: string;
+  heldProp?: HeldPropType | null;
+  eyelineTarget?: string | null;
+}
+
+interface ActorOverrideSpec {
+  pose?: PoseName;
+  heldProp?: HeldPropType | null;
+  eyelineTarget?: string | null;
 }
 
 interface SubShotSpec {
@@ -213,6 +256,9 @@ interface SubShotSpec {
   start: CameraShot;
   end: CameraShot;
   shake?: number;
+  focusTarget?: string;
+  eyelineTarget?: string;
+  actorOverrides?: Record<string, ActorOverrideSpec>;
 }
 
 interface BeatSpec {
@@ -237,6 +283,8 @@ const STORYBOARD = storyboardData as unknown as {
   timeOfDay?: 'auto' | SceneMood | 'alert';
   captionStyle?: CaptionStyle;
   bgSeedBase?: number;
+  storyPalette?: Omit<StoryPaletteConfig, 'enabled'>;
+  heroProps?: ModularPropSpec[];
   sceneProps?: ModularPropSpec[];
   characters: CharacterDef[];
   beats: BeatSpec[];
@@ -386,6 +434,35 @@ const INTERIOR_BOUNDS_KEYS: Partial<Record<BaseLocationId, RoomCameraId>> = {
   IndoorLoungeCorner: 'IndoorLoungeCorner',
 };
 
+/**
+ * Enables single-pass frame rendering inside DynamicStoryShort so
+ * CinematicCamera, RobloxSkybox, and RobloxSeedCharacter skip redundant
+ * intermediate gl.render() calls on CPU SwiftShader.
+ */
+const DeferRenderFlag: React.FC = () => {
+  const {scene} = useThree();
+  useLayoutEffect(() => {
+    scene.userData.__deferRender = true;
+    return () => {
+      delete scene.userData.__deferRender;
+    };
+  }, [scene]);
+  return null;
+};
+
+const SinglePassFrameRenderer: React.FC<{frame: number}> = ({frame}) => {
+  const {gl, scene, camera} = useThree();
+  useLayoutEffect(() => {
+    const renderFn = scene.userData.__renderPostProcessing as (() => void) | undefined;
+    if (renderFn) {
+      renderFn();
+    } else {
+      gl.render(scene, camera);
+    }
+  }, [gl, scene, camera, frame]);
+  return null;
+};
+
 export const DynamicStoryShort: React.FC = () => {
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
@@ -451,6 +528,7 @@ export const DynamicStoryShort: React.FC = () => {
 
   // Smoothly interpolate camera (with optional mid-beat sub-shots) & clamp interior rooms
   let cam: CameraShot;
+  let activeSubShot: SubShotSpec | null = null;
   if (Array.isArray(beat.subShots) && beat.subShots.length > 0) {
     let activeIdx = 0;
     for (let i = 0; i < beat.subShots.length; i++) {
@@ -459,6 +537,7 @@ export const DynamicStoryShort: React.FC = () => {
       }
     }
     const activeSub = beat.subShots[activeIdx];
+    activeSubShot = activeSub;
     const nextStart =
       activeIdx + 1 < beat.subShots.length
         ? (beat.subShots[activeIdx + 1]?.atProgress ?? 1)
@@ -503,10 +582,15 @@ export const DynamicStoryShort: React.FC = () => {
       : beat.mood ?? variant.mood;
   const skyMode = toSkyMode(mood);
   const isAlert = mood === 'alert' || mood === 'stormy';
-  const mergedProps: ModularPropSpec[] = [
-    ...variant.defaultProps,
-    ...(beat.props ?? beat.sceneProps ?? STORYBOARD?.sceneProps ?? []),
-  ];
+  const beatProps = beat.props ?? beat.sceneProps ?? STORYBOARD?.sceneProps ?? [];
+  const mergedProps: ModularPropSpec[] = isInThisTown
+    ? [...(STORYBOARD?.heroProps ?? []), ...beatProps]
+    : [...variant.defaultProps, ...beatProps];
+
+  const paletteValue: StoryPaletteConfig =
+    isInThisTown && STORYBOARD?.storyPalette
+      ? {enabled: true, ...STORYBOARD.storyPalette}
+      : {enabled: false};
 
   return (
     <AbsoluteFill style={{backgroundColor: '#000000'}}>
@@ -519,6 +603,8 @@ export const DynamicStoryShort: React.FC = () => {
         shadows={false}
         gl={{antialias: false, powerPreference: 'high-performance'}}
       >
+        <StoryPaletteProvider value={paletteValue}>
+        <DeferRenderFlag />
         <CinematicCamera {...cam} />
 
         {/* === ACTIVE 3D LOCATION === */}
@@ -600,18 +686,72 @@ export const DynamicStoryShort: React.FC = () => {
           const charHeightMult = char.heightScale ?? 1.0;
 
           let headRotOffset: [number, number, number] | undefined;
+          let eyelineYawOffset: number | undefined;
+          let heldProp: HeldPropType | null = null;
+          let activePoses = poseTimelines[char.id];
           let bodyLean: number | undefined;
           let expressions: Array<{atFrame: number; face: FaceId}> | undefined;
           if (isInThisTown) {
-            const speakerActor =
-              beat.speaker && beat.speaker !== char.id ? beat.actors?.[beat.speaker] : undefined;
-            const targetPos = speakerActor ? sanitizeVec3(speakerActor.pos, cam.pos) : cam.pos;
-            const worldYaw = Math.atan2(targetPos[0] - safePos[0], targetPos[2] - safePos[2]);
-            const relYaw = Math.max(-0.45, Math.min(0.45, worldYaw - safeRotY));
-            headRotOffset = [0, relYaw, 0];
-            if (actor.pose === 'angry' || actor.pose === 'point' || actor.pose === 'shocked') {
+            const actorOverride = activeSubShot?.actorOverrides?.[char.id];
+            const effectivePose = actorOverride?.pose
+              ? sanitizePose(actorOverride.pose)
+              : sanitizePose(actor.pose);
+            if (actorOverride?.pose) {
+              activePoses = [{atFrame: 0, pose: effectivePose, blendFrames: 0}];
+            }
+            const rawHeldProp =
+              actorOverride?.heldProp !== undefined ? actorOverride.heldProp : actor.heldProp;
+            heldProp = sanitizeHeldProp(rawHeldProp);
+
+            const targetKey =
+              actorOverride?.eyelineTarget ??
+              actor.eyelineTarget ??
+              activeSubShot?.eyelineTarget ??
+              (beat.speaker && beat.speaker !== char.id ? beat.speaker : null);
+            let desiredOffset: number;
+            if (targetKey === 'offscreen_left') {
+              desiredOffset = 0.42;
+            } else if (targetKey === 'offscreen_right') {
+              desiredOffset = -0.42;
+            } else if (targetKey === 'prop') {
+              const focusProp =
+                (activeSubShot?.focusTarget
+                  ? mergedProps.find((p) => p.id === activeSubShot?.focusTarget)
+                  : undefined) ?? mergedProps[0];
+              if (focusProp?.position) {
+                const propPos = sanitizeVec3(focusProp.position, [0, 0, -2]);
+                const propYaw = Math.atan2(propPos[0] - safePos[0], propPos[2] - safePos[2]);
+                desiredOffset = wrapAngleRad(propYaw - safeRotY);
+              } else {
+                desiredOffset = charIdx % 2 === 0 ? 0.38 : -0.38;
+              }
+            } else if (targetKey && targetKey !== char.id && beat.actors?.[targetKey]) {
+              const otherPos = sanitizeVec3(beat.actors[targetKey].pos, cam.pos);
+              const otherYaw = Math.atan2(otherPos[0] - safePos[0], otherPos[2] - safePos[2]);
+              desiredOffset = wrapAngleRad(otherYaw - safeRotY);
+            } else {
+              desiredOffset = charIdx % 2 === 0 ? 0.38 : -0.38;
+            }
+
+            // Clamp to natural neck range [-0.55, 0.55] and guarantee >= 18 deg off camera lens
+            desiredOffset = Math.max(-0.55, Math.min(0.55, desiredOffset));
+            const camYaw = Math.atan2(cam.pos[0] - safePos[0], cam.pos[2] - safePos[2]);
+            const angleToCam = wrapAngleRad(safeRotY + desiredOffset - camYaw);
+            if (Math.abs(angleToCam) < MIN_EYELINE_ANGLE_RAD) {
+              const pushSign = angleToCam >= 0 ? 1 : -1;
+              const needed = MIN_EYELINE_ANGLE_RAD - Math.abs(angleToCam);
+              let adjusted = desiredOffset + pushSign * needed;
+              if (adjusted > 0.55 || adjusted < -0.55) {
+                adjusted = Math.max(-0.55, Math.min(0.55, desiredOffset - pushSign * (MIN_EYELINE_ANGLE_RAD + Math.abs(angleToCam))));
+              }
+              desiredOffset = Math.max(-0.55, Math.min(0.55, adjusted));
+            }
+            eyelineYawOffset = desiredOffset;
+            headRotOffset = [0, 0, 0];
+
+            if (effectivePose === 'angry' || effectivePose === 'point' || effectivePose === 'shocked' || effectivePose === 'reach') {
               bodyLean = 0.1;
-            } else if (actor.pose === 'scared') {
+            } else if (effectivePose === 'scared') {
               bodyLean = -0.08;
             }
             if (actor.faceEnd) {
@@ -636,10 +776,12 @@ export const DynamicStoryShort: React.FC = () => {
                 outfitTrim={char.outfitTrim ?? preset?.outfitTrim}
                 details={char.details ?? preset?.details}
                 accentColor={char.accentColor ?? preset?.accentColor}
-                poses={poseTimelines[char.id]}
+                poses={activePoses}
                 face={resolvedFace}
                 expressions={expressions}
                 headRotOffset={headRotOffset}
+                eyelineYawOffset={eyelineYawOffset}
+                heldProp={heldProp}
                 bodyLean={bodyLean}
                 phaseOffset={isInThisTown ? charIdx * 1.37 : undefined}
                 position={safePos}
@@ -656,6 +798,8 @@ export const DynamicStoryShort: React.FC = () => {
             </React.Fragment>
           );
         })}
+        </StoryPaletteProvider>
+        <SinglePassFrameRenderer frame={frame} />
       </ThreeCanvas>
 
       <ShortsHUD captions={CAPTIONS} captionStyle={captionStyle} />
