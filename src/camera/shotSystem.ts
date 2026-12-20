@@ -235,38 +235,38 @@ export interface ShotPresetConfig {
 export const SHOT_PRESETS: Record<ShotType, ShotPresetConfig> = {
   veryWideEstablishing: {
     distance: 38.0,
-    targetYOffset: 1.84,
-    cameraYOffset: 10.5,
+    targetYOffset: 1.9,
+    cameraYOffset: 5.4,
     fov: 48,
   },
   establishingWide: {
     distance: 26.0,
-    targetYOffset: 1.76,
-    cameraYOffset: 7.2,
+    targetYOffset: 1.9,
+    cameraYOffset: 4.0,
     fov: 46,
   },
   fullBody: {
     distance: 17.5,
-    targetYOffset: 1.52,
-    cameraYOffset: 2.7,
+    targetYOffset: 1.75,
+    cameraYOffset: 2.15,
     fov: 44,
   },
   medium: {
     distance: 11.6,
-    targetYOffset: 1.88,
-    cameraYOffset: 2.75,
+    targetYOffset: 2.05,
+    cameraYOffset: 2.25,
     fov: 42,
   },
   mediumCloseUp: {
     distance: 9.8,
-    targetYOffset: 2.04,
-    cameraYOffset: 2.85,
+    targetYOffset: 2.2,
+    cameraYOffset: 2.35,
     fov: 40,
   },
   closeUp: {
     distance: 8.6,
-    targetYOffset: 2.2,
-    cameraYOffset: 2.9,
+    targetYOffset: 2.32,
+    cameraYOffset: 2.42,
     fov: 38,
   },
 };
@@ -611,12 +611,43 @@ export function composeTrackingShot(
 }
 
 /**
+ * Clamp camera vertical pitch theta_pitch = atan2(camY - lookY, horizDist)
+ * into [minPitchDeg, maxPitchDeg] (default [-4.5, +4.5] deg) so walls and
+ * characters stay upright instead of converging downward like a tilted security cam.
+ */
+export function stabilizeCameraPitch(
+  shot: CameraShot,
+  maxPitchDeg = 4.5,
+  minPitchDeg = -4.5,
+): CameraShot {
+  const dx = shot.pos[0] - shot.lookAt[0];
+  const dz = shot.pos[2] - shot.lookAt[2];
+  const horizDist = Math.hypot(dx, dz);
+  if (horizDist < 1e-4) {
+    return shot;
+  }
+  const maxTan = Math.tan((maxPitchDeg * Math.PI) / 180);
+  const minTan = Math.tan((minPitchDeg * Math.PI) / 180);
+  const rawDy = shot.pos[1] - shot.lookAt[1];
+  const clampedDy = clampRange(rawDy, horizDist * minTan, horizDist * maxTan);
+  if (Math.abs(clampedDy - rawDy) < 1e-6) {
+    return shot;
+  }
+  return {
+    pos: [shot.pos[0], shot.lookAt[1] + clampedDy, shot.pos[2]],
+    lookAt: [shot.lookAt[0], shot.lookAt[1], shot.lookAt[2]],
+    fov: shot.fov,
+  };
+}
+
+/**
  * Drop-in Remotion ThreeCanvas camera controller that synchronously updates
- * position, lookAt, fov, and triggers `gl.render(scene, camera)` for frameloop="never".
+ * position, lookAt, fov, locks camera.up = (0, 1, 0) for zero roll, and triggers `gl.render(scene, camera)` for frameloop="never".
  */
 export const CinematicCamera: React.FC<CameraShot> = ({pos, lookAt, fov}) => {
   const {camera, gl, scene} = useThree();
   useLayoutEffect(() => {
+    camera.up.set(0, 1, 0);
     camera.position.set(pos[0], pos[1], pos[2]);
     if ('fov' in camera && typeof camera.fov === 'number') {
       (camera as {fov: number}).fov = fov;

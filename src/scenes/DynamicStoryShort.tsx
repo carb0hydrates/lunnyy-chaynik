@@ -62,6 +62,7 @@ import {
   ROOM_CAMERA_BOUNDS,
   clampCameraShot,
   interpolateShot,
+  stabilizeCameraPitch,
   type CameraShot,
   type RoomCameraId,
 } from '../camera/shotSystem';
@@ -293,6 +294,7 @@ interface SubShotSpec {
   shake?: number;
   focusTarget?: string;
   eyelineTarget?: string;
+  cameraPreset?: string;
   actorOverrides?: Record<string, ActorOverrideSpec>;
 }
 
@@ -604,6 +606,7 @@ export const DynamicStoryShort: React.FC = () => {
   const variant = SCENE_VARIANTS[beat.location] ?? resolveSceneVariant(beat.location);
   const location: BaseLocationId = variant.baseLocation;
   const boundsKey = INTERIOR_BOUNDS_KEYS[location];
+  cam = stabilizeCameraPitch(cam, 4.5, -4.5);
   if (boundsKey) {
     cam = clampCameraShot(cam, {...ROOM_CAMERA_BOUNDS[boundsKey], margin: 0.45});
   }
@@ -777,11 +780,18 @@ export const DynamicStoryShort: React.FC = () => {
             if (isMacroInsert) {
               if (los.u > 0.02 && los.u < 0.98 && los.dist < 1.5) return null;
             } else if (char.id !== activeSubShot?.focusTarget && los.u > 0.04 && los.u < 0.96 && los.dist < 1.35) {
-              safePos = [
-                safePos[0] + los.perpX * 1.9,
-                safePos[1],
-                safePos[2] + los.perpZ * 1.9,
-              ];
+              const steppedX = safePos[0] + los.perpX * 1.9;
+              const steppedZ = safePos[2] + los.perpZ * 1.9;
+              if (boundsKey) {
+                const rb = ROOM_CAMERA_BOUNDS[boundsKey];
+                safePos = [
+                  Math.max(rb.minX + 0.6, Math.min(rb.maxX - 0.6, steppedX)),
+                  basePos[1],
+                  Math.max(rb.minZ + 0.6, Math.min(rb.maxZ - 0.6, steppedZ)),
+                ];
+              } else {
+                safePos = [steppedX, basePos[1], steppedZ];
+              }
             }
           }
 
@@ -875,9 +885,9 @@ export const DynamicStoryShort: React.FC = () => {
             headRotOffset = [0, 0, 0];
 
             if (effectivePose === 'angry' || effectivePose === 'point' || effectivePose === 'reach' || (isSpeaking && ASSERTIVE_POSES.has(effectivePose))) {
-              bodyLean = 0.12;
+              bodyLean = 0.03;
             } else if (effectivePose === 'scared' || effectivePose === 'shocked') {
-              bodyLean = -0.1;
+              bodyLean = -0.03;
             }
             if (actor.faceEnd) {
               expressions = [

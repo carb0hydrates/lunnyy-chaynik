@@ -338,8 +338,8 @@ export function evaluatePose(
       const bounce = Math.abs(Math.sin(w)) * 0.055;
       return {
         torsoPosOffset: [0, bounce, 0],
-        torsoRot: [0.055, Math.sin(w) * 0.055, Math.sin(w) * 0.02],
-        neckRot: [-0.03, -Math.sin(w) * 0.04, 0],
+        torsoRot: [0.04, Math.sin(w) * 0.055, Math.sin(w) * 0.012],
+        neckRot: [-0.02, -Math.sin(w) * 0.04, 0],
         // Natural opposite arm/leg swing with relaxed shoulder angle
         leftShoulderRot: [-swing * 0.52, 0, 0.06],
         rightShoulderRot: [swing * 0.52, 0, -0.06],
@@ -354,8 +354,8 @@ export function evaluatePose(
       const bounce = Math.abs(Math.sin(w)) * 0.13;
       return {
         torsoPosOffset: [0, bounce, 0],
-        torsoRot: [0.18, Math.sin(w) * 0.1, Math.sin(w) * 0.035],
-        neckRot: [-0.14, -Math.sin(w) * 0.06, 0],
+        torsoRot: [0.08, Math.sin(w) * 0.1, Math.sin(w) * 0.018],
+        neckRot: [-0.06, -Math.sin(w) * 0.06, 0],
         leftShoulderRot: [-swing * 0.92 - 0.16, 0, 0.09],
         rightShoulderRot: [swing * 0.92 - 0.16, 0, -0.09],
         leftHipRot: [swing * 0.96, 0, 0],
@@ -370,8 +370,8 @@ export function evaluatePose(
       const nod = Math.sin(t * 4.2) * 0.04;
       return {
         torsoPosOffset: [0, Math.sin(t * 2.0) * 0.015, 0],
-        torsoRot: [0.05, Math.sin(t * 1.4) * 0.075, Math.sin(t * 1.1) * 0.025],
-        neckRot: [nod - 0.02, Math.sin(t * 1.6) * 0.12, Math.sin(t * 1.2) * 0.04],
+        torsoRot: [0.03, Math.sin(t * 1.4) * 0.075, Math.sin(t * 1.1) * 0.012],
+        neckRot: [nod - 0.015, Math.sin(t * 1.6) * 0.12, Math.sin(t * 1.2) * 0.018],
         leftShoulderRot: [-0.36 + g1 * 0.26, 0.08, 0.14 + Math.max(0, g1) * 0.12],
         rightShoulderRot: [-0.72 + g2 * 0.34, -0.1, -0.16 - Math.max(0, g2) * 0.14],
         leftHipRot: [-0.02, 0, 0.02],
@@ -383,8 +383,8 @@ export function evaluatePose(
       const wave = Math.sin(t * 7.2);
       return {
         torsoPosOffset: [0, Math.sin(t * 2.0) * 0.015, 0],
-        torsoRot: [0, 0.06, -0.025],
-        neckRot: [-0.02, -0.06, 0.05 + wave * 0.02],
+        torsoRot: [0, 0.06, -0.012],
+        neckRot: [-0.02, -0.06, 0.015 + wave * 0.008],
         leftShoulderRot: [0.04, 0, 0.07],
         rightShoulderRot: [-2.05, 0, -0.28 + wave * 0.22],
         leftHipRot: [0, 0, 0.02],
@@ -396,8 +396,8 @@ export function evaluatePose(
       const tremor = Math.sin(t * 14.0) * 0.015;
       return {
         torsoPosOffset: [tremor * 0.5, 0.04 + Math.abs(Math.sin(t * 5.0)) * 0.025, 0],
-        torsoRot: [-0.12, 0, tremor * 0.3],
-        neckRot: [-0.1, tremor * 0.8, 0],
+        torsoRot: [-0.06, 0, tremor * 0.2],
+        neckRot: [-0.05, tremor * 0.8, 0],
         leftShoulderRot: [-1.85, 0.12, 0.26 + tremor],
         rightShoulderRot: [-1.85, -0.12, -0.26 - tremor],
         leftHipRot: [-0.08, 0, 0.04],
@@ -409,7 +409,7 @@ export function evaluatePose(
       const tremble = Math.sin(t * 13.0) * 0.014;
       return {
         torsoPosOffset: [tremble * 0.5, -0.03 + Math.sin(t * 3.2) * 0.012, 0],
-        torsoRot: [-0.09, Math.sin(t * 1.4) * 0.035, tremble * 0.25],
+        torsoRot: [-0.06, Math.sin(t * 1.4) * 0.035, tremble * 0.2],
         neckRot: [0.05, Math.sin(t * 2.3) * 0.1, 0],
         leftShoulderRot: [-0.95 + tremble, 0.24, -0.18],
         rightShoulderRot: [-0.95 - tremble, -0.24, 0.18],
@@ -422,8 +422,8 @@ export function evaluatePose(
       const sway = Math.sin(t * 1.1) * 0.02;
       return {
         torsoPosOffset: [0, Math.sin(t * 1.8) * 0.012, 0],
-        torsoRot: [0.03, -0.06 + sway, 0.015],
-        neckRot: [0.09, 0.1 + sway, -0.07],
+        torsoRot: [0.025, -0.06 + sway, 0.008],
+        neckRot: [0.06, 0.1 + sway, -0.02],
         leftShoulderRot: [0.08, 0, 0.08],
         rightShoulderRot: [-1.28 + Math.sin(t * 1.8) * 0.025, -0.32, 0.24],
         leftHipRot: [-0.02, 0, 0.02],
@@ -435,7 +435,7 @@ export function evaluatePose(
       const bob = Math.abs(Math.sin(t * 7.5)) * 0.045;
       return {
         torsoPosOffset: [0, bob, 0],
-        torsoRot: [-0.1 - Math.sin(t * 7.5) * 0.035, 0, 0],
+        torsoRot: [-0.05 - Math.sin(t * 7.5) * 0.02, 0, 0],
         neckRot: [-0.12 + Math.sin(t * 7.5) * 0.04, Math.sin(t * 1.8) * 0.05, 0],
         leftShoulderRot: [-0.55 + Math.sin(t * 7.5) * 0.12, 0, 0.22],
         rightShoulderRot: [-0.55 - Math.sin(t * 7.5) * 0.12, 0, -0.22],
@@ -448,8 +448,8 @@ export function evaluatePose(
       const pulse = Math.sin(t * 4.2) * 0.03;
       return {
         torsoPosOffset: [0, Math.abs(Math.sin(t * 2.2)) * 0.012, 0],
-        torsoRot: [0.16, Math.sin(t * 1.8) * 0.055, 0],
-        neckRot: [0.08, 0, Math.sin(t * 2.2) * 0.045],
+        torsoRot: [0.07, Math.sin(t * 1.8) * 0.055, 0],
+        neckRot: [0.05, 0, Math.sin(t * 2.2) * 0.02],
         leftShoulderRot: [-0.46 + pulse * 1.6, 0, 0.26],
         rightShoulderRot: [-0.46 - pulse * 1.6, 0, -0.26],
         leftHipRot: [-0.07, 0, 0.04],
@@ -461,7 +461,7 @@ export function evaluatePose(
       const sigh = Math.sin(t * 1.4);
       return {
         torsoPosOffset: [0, -0.03 + sigh * 0.012, 0],
-        torsoRot: [0.12, 0, 0],
+        torsoRot: [0.07, 0, 0],
         neckRot: [0.2 + sigh * 0.025, Math.sin(t * 0.6) * 0.05, 0],
         leftShoulderRot: [0.12, 0, 0.04],
         rightShoulderRot: [0.12, 0, -0.04],
@@ -500,7 +500,7 @@ export function evaluatePose(
       const pulse = Math.sin(t * 3.2) * 0.035;
       return {
         torsoPosOffset: [0, Math.sin(t * 1.8) * 0.012, 0],
-        torsoRot: [0.08, -0.2, 0],
+        torsoRot: [0.06, -0.2, 0],
         neckRot: [-0.03, 0.16, 0],
         leftShoulderRot: [0.14, 0, 0.14],
         rightShoulderRot: [-1.52 + pulse * 1.8, 0.16, -0.08],
@@ -526,7 +526,7 @@ export function evaluatePose(
       const strokeY = Math.sin(t * 7.6) * 0.5;
       return {
         torsoPosOffset: [0, Math.sin(t * 1.9) * 0.014, 0.04],
-        torsoRot: [0.09, -0.12 + strokeX * 0.06, strokeX * 0.02],
+        torsoRot: [0.06, -0.12 + strokeX * 0.06, strokeX * 0.012],
         neckRot: [-0.05 + strokeY * 0.05, 0.1 + strokeX * 0.08, 0],
         leftShoulderRot: [-0.18, 0.06, 0.1],
         rightShoulderRot: [-1.25 + strokeY * 0.22, -0.12 + strokeX * 0.28, -0.12],
@@ -539,8 +539,8 @@ export function evaluatePose(
       const bob = Math.sin(t * 2.2) * 0.04;
       return {
         torsoPosOffset: [0, 0.02 + Math.sin(t * 1.8) * 0.012, 0],
-        torsoRot: [-0.05, -0.1, -0.02],
-        neckRot: [-0.12 + bob * 0.25, 0.08, 0.02],
+        torsoRot: [-0.04, -0.1, -0.012],
+        neckRot: [-0.08 + bob * 0.25, 0.08, 0.012],
         leftShoulderRot: [0.08, 0, 0.09],
         rightShoulderRot: [-2.12 + bob, -0.08, -0.16],
         leftHipRot: [-0.02, 0, 0.02],
@@ -552,7 +552,7 @@ export function evaluatePose(
       const pulse = Math.sin(t * 2.8) * 0.035;
       return {
         torsoPosOffset: [0, Math.sin(t * 1.6) * 0.01, 0.08],
-        torsoRot: [0.18, -0.12, 0],
+        torsoRot: [0.08, -0.12, 0],
         neckRot: [-0.12, 0.08, 0],
         leftShoulderRot: [0.22, 0, 0.1],
         rightShoulderRot: [-1.52 + pulse, 0.08, -0.05],
@@ -578,8 +578,8 @@ export function evaluatePose(
       const sway = Math.sin(t * 1.7) * 0.03;
       return {
         torsoPosOffset: [0.12 + sway, -0.08, 0.06],
-        torsoRot: [0.12, -0.16, 0.14 + sway * 0.5],
-        neckRot: [-0.06, 0.22 + sway, -0.1],
+        torsoRot: [0.06, -0.14, 0.018 + sway * 0.002],
+        neckRot: [-0.03, 0.18 + sway, -0.02],
         leftShoulderRot: [-0.24, 0.12, 0.12],
         rightShoulderRot: [-0.88 + sway, -0.18, -0.14],
         leftHipRot: [-0.06, 0, 0.04],

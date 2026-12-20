@@ -23,20 +23,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [0.8, 4.4, 7.8], lookAt: [0, 2.0, -2.0], fov: 56},
-        end: {pos: [-0.8, 4.1, 7.2], lookAt: [0, 2.0, -2.0], fov: 54},
+        start: {pos: [0.8, 2.6, 7.8], lookAt: [0, 2.0, -2.0], fov: 56},
+        end: {pos: [-0.8, 2.55, 7.2], lookAt: [0, 2.0, -2.0], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.3, 3.2, 5.8], lookAt: [0, 2.2, 0.2], fov: 50},
-        end: {pos: [-0.9, 3.1, 5.4], lookAt: [0, 2.2, 0.2], fov: 49},
+        start: {pos: [1.3, 2.41, 5.8], lookAt: [0, 2.2, 0.2], fov: 50},
+        end: {pos: [-0.9, 2.39, 5.4], lookAt: [0, 2.2, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 3.1, 4.4], lookAt: [-3.0, 2.2, -1.2], fov: 48},
-        end: {pos: [-1.4, 3.0, 4.0], lookAt: [-3.0, 2.2, -1.2], fov: 47},
+        start: {pos: [-0.8, 2.4, 4.4], lookAt: [-3.0, 2.2, -1.2], fov: 48},
+        end: {pos: [-1.4, 2.38, 4], lookAt: [-3.0, 2.2, -1.2], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 3.1, 4.4], lookAt: [3.0, 2.2, -1.2], fov: 48},
-        end: {pos: [1.4, 3.0, 4.0], lookAt: [3.0, 2.2, -1.2], fov: 47},
+        start: {pos: [0.8, 2.4, 4.4], lookAt: [3.0, 2.2, -1.2], fov: 48},
+        end: {pos: [1.4, 2.38, 4], lookAt: [3.0, 2.2, -1.2], fov: 47},
       },
     },
   },
@@ -59,20 +59,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 4.2, 9.2], lookAt: [0, 2.2, -1.5], fov: 56},
-        end: {pos: [-1.0, 4.0, 8.6], lookAt: [0, 2.2, -1.5], fov: 54},
+        start: {pos: [1, 2.79, 9.2], lookAt: [0, 2.2, -1.5], fov: 56},
+        end: {pos: [-1, 2.74, 8.6], lookAt: [0, 2.2, -1.5], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.1, 6.8], lookAt: [0, 2.2, 1.5], fov: 50},
-        end: {pos: [-1.0, 3.0, 6.4], lookAt: [0, 2.2, 1.5], fov: 49},
+        start: {pos: [1.2, 2.39, 6.8], lookAt: [0, 2.2, 1.5], fov: 50},
+        end: {pos: [-1, 2.37, 6.4], lookAt: [0, 2.2, 1.5], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.6, 3.0, 5.5], lookAt: [-3.1, 2.2, 0.2], fov: 48},
-        end: {pos: [-1.2, 2.9, 5.0], lookAt: [-3.1, 2.2, 0.2], fov: 47},
+        start: {pos: [-0.6, 2.38, 5.5], lookAt: [-3.1, 2.2, 0.2], fov: 48},
+        end: {pos: [-1.2, 2.36, 5], lookAt: [-3.1, 2.2, 0.2], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.6, 3.0, 5.5], lookAt: [3.1, 2.2, 0.2], fov: 48},
-        end: {pos: [1.2, 2.9, 5.0], lookAt: [3.1, 2.2, 0.2], fov: 47},
+        start: {pos: [0.6, 2.38, 5.5], lookAt: [3.1, 2.2, 0.2], fov: 48},
+        end: {pos: [1.2, 2.36, 5], lookAt: [3.1, 2.2, 0.2], fov: 47},
       },
     },
   },
@@ -96,20 +96,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [0.6, 3.4, 6.2], lookAt: [0, 2.1, -4.5], fov: 56},
-        end: {pos: [-0.6, 3.3, 5.4], lookAt: [0, 2.1, -4.5], fov: 54},
+        start: {pos: [0.6, 2.6, 6.2], lookAt: [0, 2.1, -4.5], fov: 56},
+        end: {pos: [-0.6, 2.57, 5.4], lookAt: [0, 2.1, -4.5], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.1, 2.8, 3.6], lookAt: [0, 2.1, -2.0], fov: 50},
-        end: {pos: [-0.9, 2.7, 3.2], lookAt: [0, 2.1, -2.0], fov: 49},
+        start: {pos: [1.1, 2.27, 3.6], lookAt: [0, 2.1, -2.0], fov: 50},
+        end: {pos: [-0.9, 2.25, 3.2], lookAt: [0, 2.1, -2.0], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.4, 2.8, 1.8], lookAt: [-2.7, 2.1, -4.2], fov: 48},
-        end: {pos: [-0.9, 2.7, 1.4], lookAt: [-2.7, 2.1, -4.2], fov: 47},
+        start: {pos: [-0.4, 2.28, 1.8], lookAt: [-2.7, 2.1, -4.2], fov: 48},
+        end: {pos: [-0.9, 2.26, 1.4], lookAt: [-2.7, 2.1, -4.2], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.4, 2.8, 1.8], lookAt: [2.7, 2.1, -4.2], fov: 48},
-        end: {pos: [0.9, 2.7, 1.4], lookAt: [2.7, 2.1, -4.2], fov: 47},
+        start: {pos: [0.4, 2.28, 1.8], lookAt: [2.7, 2.1, -4.2], fov: 48},
+        end: {pos: [0.9, 2.26, 1.4], lookAt: [2.7, 2.1, -4.2], fov: 47},
       },
     },
   },
@@ -133,20 +133,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.2, 3.8, 7.6], lookAt: [0, 2.2, -3.5], fov: 56},
-        end: {pos: [-1.2, 3.6, 7.0], lookAt: [0, 2.2, -3.5], fov: 54},
+        start: {pos: [1.2, 2.75, 7.6], lookAt: [0, 2.2, -3.5], fov: 56},
+        end: {pos: [-1.2, 2.71, 7], lookAt: [0, 2.2, -3.5], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.4, 3.0, 2.8], lookAt: [0, 2.2, -3.5], fov: 50},
-        end: {pos: [-1.0, 2.9, 2.4], lookAt: [0, 2.2, -3.5], fov: 49},
+        start: {pos: [1.4, 2.39, 2.8], lookAt: [0, 2.2, -3.5], fov: 50},
+        end: {pos: [-1, 2.37, 2.4], lookAt: [0, 2.2, -3.5], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.4], lookAt: [-3.2, 2.1, -2.2], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.0], lookAt: [-3.2, 2.1, -2.2], fov: 47},
+        start: {pos: [-0.8, 2.29, 3.4], lookAt: [-3.2, 2.1, -2.2], fov: 48},
+        end: {pos: [-1.4, 2.27, 3], lookAt: [-3.2, 2.1, -2.2], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.4], lookAt: [3.2, 2.1, -2.2], fov: 48},
-        end: {pos: [1.4, 2.8, 3.0], lookAt: [3.2, 2.1, -2.2], fov: 47},
+        start: {pos: [0.8, 2.29, 3.4], lookAt: [3.2, 2.1, -2.2], fov: 48},
+        end: {pos: [1.4, 2.27, 3], lookAt: [3.2, 2.1, -2.2], fov: 47},
       },
     },
   },
@@ -169,20 +169,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [0.8, 3.4, 6.4], lookAt: [0, 2.1, -2.0], fov: 56},
-        end: {pos: [-0.8, 3.3, 6.0], lookAt: [0, 2.1, -2.0], fov: 54},
+        start: {pos: [0.8, 2.53, 6.4], lookAt: [0, 2.1, -2.0], fov: 56},
+        end: {pos: [-0.8, 2.5, 6], lookAt: [0, 2.1, -2.0], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 2.8, 4.4], lookAt: [0, 2.1, -1.2], fov: 50},
-        end: {pos: [-1.0, 2.8, 4.0], lookAt: [0, 2.1, -1.2], fov: 49},
+        start: {pos: [1.2, 2.27, 4.4], lookAt: [0, 2.1, -1.2], fov: 50},
+        end: {pos: [-1, 2.26, 4], lookAt: [0, 2.1, -1.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.4, 2.7, 3.0], lookAt: [-2.8, 2.0, -2.6], fov: 48},
-        end: {pos: [-0.9, 2.7, 2.6], lookAt: [-2.8, 2.0, -2.6], fov: 47},
+        start: {pos: [-0.4, 2.18, 3], lookAt: [-2.8, 2.0, -2.6], fov: 48},
+        end: {pos: [-0.9, 2.17, 2.6], lookAt: [-2.8, 2.0, -2.6], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.4, 2.7, 3.0], lookAt: [2.8, 2.0, -2.6], fov: 48},
-        end: {pos: [0.9, 2.7, 2.6], lookAt: [2.8, 2.0, -2.6], fov: 47},
+        start: {pos: [0.4, 2.18, 3], lookAt: [2.8, 2.0, -2.6], fov: 48},
+        end: {pos: [0.9, 2.17, 2.6], lookAt: [2.8, 2.0, -2.6], fov: 47},
       },
     },
   },
@@ -206,20 +206,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.2, 4.0, 7.6], lookAt: [0, 2.2, -1.5], fov: 56},
-        end: {pos: [-1.2, 3.8, 7.2], lookAt: [0, 2.2, -1.5], fov: 54},
+        start: {pos: [1.2, 2.71, 7.6], lookAt: [0, 2.2, -1.5], fov: 56},
+        end: {pos: [-1.2, 2.68, 7.2], lookAt: [0, 2.2, -1.5], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.0, 5.8], lookAt: [0, 2.1, 0.5], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.4], lookAt: [0, 2.1, 0.5], fov: 49},
+        start: {pos: [1.2, 2.29, 5.8], lookAt: [0, 2.1, 0.5], fov: 50},
+        end: {pos: [-1, 2.27, 5.4], lookAt: [0, 2.1, 0.5], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 4.0], lookAt: [-3.2, 2.1, -1.5], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.6], lookAt: [-3.2, 2.1, -1.5], fov: 47},
+        start: {pos: [-0.8, 2.29, 4], lookAt: [-3.2, 2.1, -1.5], fov: 48},
+        end: {pos: [-1.4, 2.27, 3.6], lookAt: [-3.2, 2.1, -1.5], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 4.0], lookAt: [3.2, 2.1, -1.5], fov: 48},
-        end: {pos: [1.4, 2.8, 3.6], lookAt: [3.2, 2.1, -1.5], fov: 47},
+        start: {pos: [0.8, 2.29, 4], lookAt: [3.2, 2.1, -1.5], fov: 48},
+        end: {pos: [1.4, 2.27, 3.6], lookAt: [3.2, 2.1, -1.5], fov: 47},
       },
     },
   },
@@ -243,20 +243,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.8, 7.6], lookAt: [0, 2.1, -1.5], fov: 56},
-        end: {pos: [-1.0, 3.6, 7.0], lookAt: [0, 2.1, -1.5], fov: 54},
+        start: {pos: [1, 2.6, 7.6], lookAt: [0, 2.1, -1.5], fov: 56},
+        end: {pos: [-1, 2.56, 7], lookAt: [0, 2.1, -1.5], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.0, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
+        start: {pos: [1.2, 2.29, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
+        end: {pos: [-1, 2.27, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.8], lookAt: [-3.0, 2.1, -1.8], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.4], lookAt: [-3.0, 2.1, -1.8], fov: 47},
+        start: {pos: [-0.8, 2.29, 3.8], lookAt: [-3.0, 2.1, -1.8], fov: 48},
+        end: {pos: [-1.4, 2.27, 3.4], lookAt: [-3.0, 2.1, -1.8], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.8], lookAt: [3.0, 2.1, -1.8], fov: 48},
-        end: {pos: [1.4, 2.8, 3.4], lookAt: [3.0, 2.1, -1.8], fov: 47},
+        start: {pos: [0.8, 2.29, 3.8], lookAt: [3.0, 2.1, -1.8], fov: 48},
+        end: {pos: [1.4, 2.27, 3.4], lookAt: [3.0, 2.1, -1.8], fov: 47},
       },
     },
   },
@@ -279,20 +279,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.9, 8.2], lookAt: [0, 2.2, -1.5], fov: 56},
-        end: {pos: [-1.0, 3.7, 7.6], lookAt: [0, 2.2, -1.5], fov: 54},
+        start: {pos: [1, 2.72, 8.2], lookAt: [0, 2.2, -1.5], fov: 56},
+        end: {pos: [-1, 2.68, 7.6], lookAt: [0, 2.2, -1.5], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.0, 5.8], lookAt: [0, 2.1, 0.2], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.4], lookAt: [0, 2.1, 0.2], fov: 49},
+        start: {pos: [1.2, 2.29, 5.8], lookAt: [0, 2.1, 0.2], fov: 50},
+        end: {pos: [-1, 2.28, 5.4], lookAt: [0, 2.1, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.8], lookAt: [-3.2, 2.1, -1.8], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.4], lookAt: [-3.2, 2.1, -1.8], fov: 47},
+        start: {pos: [-0.8, 2.29, 3.8], lookAt: [-3.2, 2.1, -1.8], fov: 48},
+        end: {pos: [-1.4, 2.27, 3.4], lookAt: [-3.2, 2.1, -1.8], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.8], lookAt: [3.2, 2.1, -1.8], fov: 48},
-        end: {pos: [1.4, 2.8, 3.4], lookAt: [3.2, 2.1, -1.8], fov: 47},
+        start: {pos: [0.8, 2.29, 3.8], lookAt: [3.2, 2.1, -1.8], fov: 48},
+        end: {pos: [1.4, 2.27, 3.4], lookAt: [3.2, 2.1, -1.8], fov: 47},
       },
     },
   },
@@ -315,20 +315,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.2, 4.4, 9.0], lookAt: [0, 2.3, -1.8], fov: 56},
-        end: {pos: [-1.2, 4.2, 8.4], lookAt: [0, 2.3, -1.8], fov: 54},
+        start: {pos: [1.2, 2.9, 9], lookAt: [0, 2.3, -1.8], fov: 56},
+        end: {pos: [-1.2, 2.86, 8.4], lookAt: [0, 2.3, -1.8], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.1, 6.0], lookAt: [0, 2.2, 0.4], fov: 50},
-        end: {pos: [-1.0, 3.0, 5.6], lookAt: [0, 2.2, 0.4], fov: 49},
+        start: {pos: [1.2, 2.39, 6], lookAt: [0, 2.2, 0.4], fov: 50},
+        end: {pos: [-1, 2.38, 5.6], lookAt: [0, 2.2, 0.4], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 3.0, 4.2], lookAt: [-3.2, 2.2, -1.4], fov: 48},
-        end: {pos: [-1.4, 2.9, 3.8], lookAt: [-3.2, 2.2, -1.4], fov: 47},
+        start: {pos: [-0.8, 2.39, 4.2], lookAt: [-3.2, 2.2, -1.4], fov: 48},
+        end: {pos: [-1.4, 2.37, 3.8], lookAt: [-3.2, 2.2, -1.4], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 3.0, 4.2], lookAt: [3.2, 2.2, -1.4], fov: 48},
-        end: {pos: [1.4, 2.9, 3.8], lookAt: [3.2, 2.2, -1.4], fov: 47},
+        start: {pos: [0.8, 2.39, 4.2], lookAt: [3.2, 2.2, -1.4], fov: 48},
+        end: {pos: [1.4, 2.37, 3.8], lookAt: [3.2, 2.2, -1.4], fov: 47},
       },
     },
   },
@@ -352,20 +352,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.2, 4.1, 8.6], lookAt: [0, 2.2, -2.0], fov: 56},
-        end: {pos: [-1.2, 3.9, 8.0], lookAt: [0, 2.2, -2.0], fov: 54},
+        start: {pos: [1.2, 2.77, 8.6], lookAt: [0, 2.2, -2.0], fov: 56},
+        end: {pos: [-1.2, 2.73, 8], lookAt: [0, 2.2, -2.0], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.3, 3.0, 5.8], lookAt: [0, 2.1, 0.4], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.4], lookAt: [0, 2.1, 0.4], fov: 49},
+        start: {pos: [1.3, 2.29, 5.8], lookAt: [0, 2.1, 0.4], fov: 50},
+        end: {pos: [-1, 2.27, 5.4], lookAt: [0, 2.1, 0.4], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 4.0], lookAt: [-3.2, 2.1, -1.5], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.6], lookAt: [-3.2, 2.1, -1.5], fov: 47},
+        start: {pos: [-0.8, 2.29, 4], lookAt: [-3.2, 2.1, -1.5], fov: 48},
+        end: {pos: [-1.4, 2.27, 3.6], lookAt: [-3.2, 2.1, -1.5], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 4.0], lookAt: [3.2, 2.1, -1.5], fov: 48},
-        end: {pos: [1.4, 2.8, 3.6], lookAt: [3.2, 2.1, -1.5], fov: 47},
+        start: {pos: [0.8, 2.29, 4], lookAt: [3.2, 2.1, -1.5], fov: 48},
+        end: {pos: [1.4, 2.27, 3.6], lookAt: [3.2, 2.1, -1.5], fov: 47},
       },
     },
   },
@@ -389,20 +389,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.9, 8.2], lookAt: [0, 2.2, -1.8], fov: 56},
-        end: {pos: [-1.0, 3.7, 7.6], lookAt: [0, 2.2, -1.8], fov: 54},
+        start: {pos: [1, 2.73, 8.2], lookAt: [0, 2.2, -1.8], fov: 56},
+        end: {pos: [-1, 2.69, 7.6], lookAt: [0, 2.2, -1.8], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.0, 5.8], lookAt: [0, 2.1, 0.4], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.4], lookAt: [0, 2.1, 0.4], fov: 49},
+        start: {pos: [1.2, 2.29, 5.8], lookAt: [0, 2.1, 0.4], fov: 50},
+        end: {pos: [-1, 2.27, 5.4], lookAt: [0, 2.1, 0.4], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.8], lookAt: [-3.1, 2.1, -1.4], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.4], lookAt: [-3.1, 2.1, -1.4], fov: 47},
+        start: {pos: [-0.8, 2.28, 3.8], lookAt: [-3.1, 2.1, -1.4], fov: 48},
+        end: {pos: [-1.4, 2.26, 3.4], lookAt: [-3.1, 2.1, -1.4], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.8], lookAt: [3.1, 2.1, -1.4], fov: 48},
-        end: {pos: [1.4, 2.8, 3.4], lookAt: [3.1, 2.1, -1.4], fov: 47},
+        start: {pos: [0.8, 2.28, 3.8], lookAt: [3.1, 2.1, -1.4], fov: 48},
+        end: {pos: [1.4, 2.26, 3.4], lookAt: [3.1, 2.1, -1.4], fov: 47},
       },
     },
   },
@@ -425,20 +425,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.2, 4.3, 8.8], lookAt: [0, 2.2, -1.8], fov: 56},
-        end: {pos: [-1.2, 4.1, 8.2], lookAt: [0, 2.2, -1.8], fov: 54},
+        start: {pos: [1.2, 2.8, 8.8], lookAt: [0, 2.2, -1.8], fov: 56},
+        end: {pos: [-1.2, 2.75, 8.2], lookAt: [0, 2.2, -1.8], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.1, 6.0], lookAt: [0, 2.2, 0.4], fov: 50},
-        end: {pos: [-1.0, 3.0, 5.6], lookAt: [0, 2.2, 0.4], fov: 49},
+        start: {pos: [1.2, 2.39, 6], lookAt: [0, 2.2, 0.4], fov: 50},
+        end: {pos: [-1, 2.38, 5.6], lookAt: [0, 2.2, 0.4], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 3.0, 4.2], lookAt: [-3.2, 2.2, -1.4], fov: 48},
-        end: {pos: [-1.4, 2.9, 3.8], lookAt: [-3.2, 2.2, -1.4], fov: 47},
+        start: {pos: [-0.8, 2.39, 4.2], lookAt: [-3.2, 2.2, -1.4], fov: 48},
+        end: {pos: [-1.4, 2.37, 3.8], lookAt: [-3.2, 2.2, -1.4], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 3.0, 4.2], lookAt: [3.2, 2.2, -1.4], fov: 48},
-        end: {pos: [1.4, 2.9, 3.8], lookAt: [3.2, 2.2, -1.4], fov: 47},
+        start: {pos: [0.8, 2.39, 4.2], lookAt: [3.2, 2.2, -1.4], fov: 48},
+        end: {pos: [1.4, 2.37, 3.8], lookAt: [3.2, 2.2, -1.4], fov: 47},
       },
     },
   },
@@ -461,20 +461,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.2, 4.2, 8.6], lookAt: [0, 2.2, -1.8], fov: 56},
-        end: {pos: [-1.2, 4.0, 8.0], lookAt: [0, 2.2, -1.8], fov: 54},
+        start: {pos: [1.2, 2.78, 8.6], lookAt: [0, 2.2, -1.8], fov: 56},
+        end: {pos: [-1.2, 2.74, 8], lookAt: [0, 2.2, -1.8], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.1, 5.8], lookAt: [0, 2.2, 0.4], fov: 50},
-        end: {pos: [-1.0, 3.0, 5.4], lookAt: [0, 2.2, 0.4], fov: 49},
+        start: {pos: [1.2, 2.39, 5.8], lookAt: [0, 2.2, 0.4], fov: 50},
+        end: {pos: [-1, 2.37, 5.4], lookAt: [0, 2.2, 0.4], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 3.0, 4.0], lookAt: [-3.1, 2.2, -1.4], fov: 48},
-        end: {pos: [-1.4, 2.9, 3.6], lookAt: [-3.1, 2.2, -1.4], fov: 47},
+        start: {pos: [-0.8, 2.38, 4], lookAt: [-3.1, 2.2, -1.4], fov: 48},
+        end: {pos: [-1.4, 2.36, 3.6], lookAt: [-3.1, 2.2, -1.4], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 3.0, 4.0], lookAt: [3.1, 2.2, -1.4], fov: 48},
-        end: {pos: [1.4, 2.9, 3.6], lookAt: [3.1, 2.2, -1.4], fov: 47},
+        start: {pos: [0.8, 2.38, 4], lookAt: [3.1, 2.2, -1.4], fov: 48},
+        end: {pos: [1.4, 2.36, 3.6], lookAt: [3.1, 2.2, -1.4], fov: 47},
       },
     },
   },
@@ -497,20 +497,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.8, 7.8], lookAt: [0, 2.1, -1.6], fov: 56},
-        end: {pos: [-1.0, 3.6, 7.2], lookAt: [0, 2.1, -1.6], fov: 54},
+        start: {pos: [1, 2.61, 7.8], lookAt: [0, 2.1, -1.6], fov: 56},
+        end: {pos: [-1, 2.57, 7.2], lookAt: [0, 2.1, -1.6], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 2.9, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
-        end: {pos: [-1.0, 2.8, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
+        start: {pos: [1.2, 2.28, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
+        end: {pos: [-1, 2.26, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.7, 2.9, 3.8], lookAt: [-3.0, 2.1, -1.6], fov: 48},
-        end: {pos: [-1.3, 2.8, 3.4], lookAt: [-3.0, 2.1, -1.6], fov: 47},
+        start: {pos: [-0.7, 2.28, 3.8], lookAt: [-3.0, 2.1, -1.6], fov: 48},
+        end: {pos: [-1.3, 2.26, 3.4], lookAt: [-3.0, 2.1, -1.6], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.7, 2.9, 3.8], lookAt: [3.0, 2.1, -1.6], fov: 48},
-        end: {pos: [1.3, 2.8, 3.4], lookAt: [3.0, 2.1, -1.6], fov: 47},
+        start: {pos: [0.7, 2.28, 3.8], lookAt: [3.0, 2.1, -1.6], fov: 48},
+        end: {pos: [1.3, 2.26, 3.4], lookAt: [3.0, 2.1, -1.6], fov: 47},
       },
     },
   },
@@ -533,20 +533,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.8, 9.2], lookAt: [0, 2.1, 0.0], fov: 56},
-        end: {pos: [-1.0, 3.6, 8.6], lookAt: [0, 2.1, 0.0], fov: 54},
+        start: {pos: [1, 2.6, 9.2], lookAt: [0, 2.1, 0.0], fov: 56},
+        end: {pos: [-1, 2.56, 8.6], lookAt: [0, 2.1, 0.0], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 2.9, 6.8], lookAt: [0, 2.1, 1.5], fov: 50},
-        end: {pos: [-1.0, 2.8, 6.4], lookAt: [0, 2.1, 1.5], fov: 49},
+        start: {pos: [1.2, 2.28, 6.8], lookAt: [0, 2.1, 1.5], fov: 50},
+        end: {pos: [-1, 2.26, 6.4], lookAt: [0, 2.1, 1.5], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.7, 2.9, 5.2], lookAt: [-3.0, 2.1, 0.0], fov: 48},
-        end: {pos: [-1.3, 2.8, 4.8], lookAt: [-3.0, 2.1, 0.0], fov: 47},
+        start: {pos: [-0.7, 2.28, 5.2], lookAt: [-3.0, 2.1, 0.0], fov: 48},
+        end: {pos: [-1.3, 2.26, 4.8], lookAt: [-3.0, 2.1, 0.0], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.7, 2.9, 5.2], lookAt: [3.0, 2.1, 0.0], fov: 48},
-        end: {pos: [1.3, 2.8, 4.8], lookAt: [3.0, 2.1, 0.0], fov: 47},
+        start: {pos: [0.7, 2.28, 5.2], lookAt: [3.0, 2.1, 0.0], fov: 48},
+        end: {pos: [1.3, 2.26, 4.8], lookAt: [3.0, 2.1, 0.0], fov: 47},
       },
     },
   },
@@ -568,20 +568,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.1, 4.2, 9.0], lookAt: [0, 2.2, -1.2], fov: 56},
-        end: {pos: [-1.1, 4.0, 8.4], lookAt: [0, 2.2, -1.2], fov: 54},
+        start: {pos: [1.1, 2.77, 9], lookAt: [0, 2.2, -1.2], fov: 56},
+        end: {pos: [-1.1, 2.73, 8.4], lookAt: [0, 2.2, -1.2], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.1, 6.4], lookAt: [0, 2.2, 1.2], fov: 50},
-        end: {pos: [-1.0, 3.0, 6.0], lookAt: [0, 2.2, 1.2], fov: 49},
+        start: {pos: [1.2, 2.39, 6.4], lookAt: [0, 2.2, 1.2], fov: 50},
+        end: {pos: [-1, 2.37, 6], lookAt: [0, 2.2, 1.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 3.0, 4.8], lookAt: [-3.1, 2.2, -0.4], fov: 48},
-        end: {pos: [-1.4, 2.9, 4.4], lookAt: [-3.1, 2.2, -0.4], fov: 47},
+        start: {pos: [-0.8, 2.38, 4.8], lookAt: [-3.1, 2.2, -0.4], fov: 48},
+        end: {pos: [-1.4, 2.36, 4.4], lookAt: [-3.1, 2.2, -0.4], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 3.0, 4.8], lookAt: [3.1, 2.2, -0.4], fov: 48},
-        end: {pos: [1.4, 2.9, 4.4], lookAt: [3.1, 2.2, -0.4], fov: 47},
+        start: {pos: [0.8, 2.38, 4.8], lookAt: [3.1, 2.2, -0.4], fov: 48},
+        end: {pos: [1.4, 2.36, 4.4], lookAt: [3.1, 2.2, -0.4], fov: 47},
       },
     },
   },
@@ -604,20 +604,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.9, 8.2], lookAt: [0, 2.2, -1.6], fov: 56},
-        end: {pos: [-1.0, 3.7, 7.6], lookAt: [0, 2.2, -1.6], fov: 54},
+        start: {pos: [1, 2.72, 8.2], lookAt: [0, 2.2, -1.6], fov: 56},
+        end: {pos: [-1, 2.68, 7.6], lookAt: [0, 2.2, -1.6], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.0, 5.8], lookAt: [0, 2.1, 0.2], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.4], lookAt: [0, 2.1, 0.2], fov: 49},
+        start: {pos: [1.2, 2.29, 5.8], lookAt: [0, 2.1, 0.2], fov: 50},
+        end: {pos: [-1, 2.28, 5.4], lookAt: [0, 2.1, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.8], lookAt: [-3.1, 2.1, -1.6], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.4], lookAt: [-3.1, 2.1, -1.6], fov: 47},
+        start: {pos: [-0.8, 2.28, 3.8], lookAt: [-3.1, 2.1, -1.6], fov: 48},
+        end: {pos: [-1.4, 2.26, 3.4], lookAt: [-3.1, 2.1, -1.6], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.8], lookAt: [3.1, 2.1, -1.6], fov: 48},
-        end: {pos: [1.4, 2.8, 3.4], lookAt: [3.1, 2.1, -1.6], fov: 47},
+        start: {pos: [0.8, 2.28, 3.8], lookAt: [3.1, 2.1, -1.6], fov: 48},
+        end: {pos: [1.4, 2.26, 3.4], lookAt: [3.1, 2.1, -1.6], fov: 47},
       },
     },
   },
@@ -640,20 +640,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.9, 8.2], lookAt: [0, 2.2, -1.6], fov: 56},
-        end: {pos: [-1.0, 3.7, 7.6], lookAt: [0, 2.2, -1.6], fov: 54},
+        start: {pos: [1, 2.72, 8.2], lookAt: [0, 2.2, -1.6], fov: 56},
+        end: {pos: [-1, 2.68, 7.6], lookAt: [0, 2.2, -1.6], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.0, 5.8], lookAt: [0, 2.1, 0.2], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.4], lookAt: [0, 2.1, 0.2], fov: 49},
+        start: {pos: [1.2, 2.29, 5.8], lookAt: [0, 2.1, 0.2], fov: 50},
+        end: {pos: [-1, 2.28, 5.4], lookAt: [0, 2.1, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.8], lookAt: [-3.1, 2.1, -1.6], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.4], lookAt: [-3.1, 2.1, -1.6], fov: 47},
+        start: {pos: [-0.8, 2.28, 3.8], lookAt: [-3.1, 2.1, -1.6], fov: 48},
+        end: {pos: [-1.4, 2.26, 3.4], lookAt: [-3.1, 2.1, -1.6], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.8], lookAt: [3.1, 2.1, -1.6], fov: 48},
-        end: {pos: [1.4, 2.8, 3.4], lookAt: [3.1, 2.1, -1.6], fov: 47},
+        start: {pos: [0.8, 2.28, 3.8], lookAt: [3.1, 2.1, -1.6], fov: 48},
+        end: {pos: [1.4, 2.26, 3.4], lookAt: [3.1, 2.1, -1.6], fov: 47},
       },
     },
   },
@@ -677,20 +677,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.8, 7.6], lookAt: [0, 2.1, -1.5], fov: 56},
-        end: {pos: [-1.0, 3.6, 7.0], lookAt: [0, 2.1, -1.5], fov: 54},
+        start: {pos: [1, 2.6, 7.6], lookAt: [0, 2.1, -1.5], fov: 56},
+        end: {pos: [-1, 2.56, 7], lookAt: [0, 2.1, -1.5], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.0, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
-        end: {pos: [-1.0, 2.9, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
+        start: {pos: [1.2, 2.29, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
+        end: {pos: [-1, 2.27, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.8], lookAt: [-3.0, 2.1, -1.6], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.4], lookAt: [-3.0, 2.1, -1.6], fov: 47},
+        start: {pos: [-0.8, 2.28, 3.8], lookAt: [-3.0, 2.1, -1.6], fov: 48},
+        end: {pos: [-1.4, 2.26, 3.4], lookAt: [-3.0, 2.1, -1.6], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.8], lookAt: [3.0, 2.1, -1.6], fov: 48},
-        end: {pos: [1.4, 2.8, 3.4], lookAt: [3.0, 2.1, -1.6], fov: 47},
+        start: {pos: [0.8, 2.28, 3.8], lookAt: [3.0, 2.1, -1.6], fov: 48},
+        end: {pos: [1.4, 2.26, 3.4], lookAt: [3.0, 2.1, -1.6], fov: 47},
       },
     },
   },
@@ -713,20 +713,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.2, 4.3, 8.8], lookAt: [0, 2.2, -1.8], fov: 56},
-        end: {pos: [-1.2, 4.1, 8.2], lookAt: [0, 2.2, -1.8], fov: 54},
+        start: {pos: [1.2, 2.8, 8.8], lookAt: [0, 2.2, -1.8], fov: 56},
+        end: {pos: [-1.2, 2.75, 8.2], lookAt: [0, 2.2, -1.8], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 3.1, 6.0], lookAt: [0, 2.2, 0.4], fov: 50},
-        end: {pos: [-1.0, 3.0, 5.6], lookAt: [0, 2.2, 0.4], fov: 49},
+        start: {pos: [1.2, 2.39, 6], lookAt: [0, 2.2, 0.4], fov: 50},
+        end: {pos: [-1, 2.38, 5.6], lookAt: [0, 2.2, 0.4], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 3.0, 4.2], lookAt: [-3.1, 2.2, -1.2], fov: 48},
-        end: {pos: [-1.4, 2.9, 3.8], lookAt: [-3.1, 2.2, -1.2], fov: 47},
+        start: {pos: [-0.8, 2.38, 4.2], lookAt: [-3.1, 2.2, -1.2], fov: 48},
+        end: {pos: [-1.4, 2.36, 3.8], lookAt: [-3.1, 2.2, -1.2], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 3.0, 4.2], lookAt: [3.1, 2.2, -1.2], fov: 48},
-        end: {pos: [1.4, 2.9, 3.8], lookAt: [3.1, 2.2, -1.2], fov: 47},
+        start: {pos: [0.8, 2.38, 4.2], lookAt: [3.1, 2.2, -1.2], fov: 48},
+        end: {pos: [1.4, 2.36, 3.8], lookAt: [3.1, 2.2, -1.2], fov: 47},
       },
     },
   },
@@ -750,20 +750,20 @@ const BASE_LOCATION_PRESETS = {
     ],
     cameras: {
       establishingWide: {
-        start: {pos: [1.0, 3.8, 7.6], lookAt: [0, 2.1, -1.6], fov: 56},
-        end: {pos: [-1.0, 3.6, 7.0], lookAt: [0, 2.1, -1.6], fov: 54},
+        start: {pos: [1, 2.6, 7.6], lookAt: [0, 2.1, -1.6], fov: 56},
+        end: {pos: [-1, 2.56, 7], lookAt: [0, 2.1, -1.6], fov: 54},
       },
       centerMedium: {
-        start: {pos: [1.2, 2.9, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
-        end: {pos: [-1.0, 2.8, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
+        start: {pos: [1.2, 2.28, 5.6], lookAt: [0, 2.1, 0.2], fov: 50},
+        end: {pos: [-1, 2.26, 5.2], lookAt: [0, 2.1, 0.2], fov: 49},
       },
       leftMedium: {
-        start: {pos: [-0.8, 2.9, 3.8], lookAt: [-3.0, 2.1, -1.6], fov: 48},
-        end: {pos: [-1.4, 2.8, 3.4], lookAt: [-3.0, 2.1, -1.6], fov: 47},
+        start: {pos: [-0.8, 2.28, 3.8], lookAt: [-3.0, 2.1, -1.6], fov: 48},
+        end: {pos: [-1.4, 2.26, 3.4], lookAt: [-3.0, 2.1, -1.6], fov: 47},
       },
       rightMedium: {
-        start: {pos: [0.8, 2.9, 3.8], lookAt: [3.0, 2.1, -1.6], fov: 48},
-        end: {pos: [1.4, 2.8, 3.4], lookAt: [3.0, 2.1, -1.6], fov: 47},
+        start: {pos: [0.8, 2.28, 3.8], lookAt: [3.0, 2.1, -1.6], fov: 48},
+        end: {pos: [1.4, 2.26, 3.4], lookAt: [3.0, 2.1, -1.6], fov: 47},
       },
     },
   },
