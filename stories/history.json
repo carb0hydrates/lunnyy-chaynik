@@ -72,5 +72,21 @@
       "human"
     ],
     "title": "Exposing The Fake Facility Director"
+  },
+  {
+    "timestamp": "2026-12-24T02:05:04.547Z",
+    "genre": "teen_outsmart",
+    "startLocation": "DanielBedroom",
+    "locationsUsed": [
+      "DanielBedroom",
+      "MansionInterior",
+      "MayorsVault",
+      "RobloxTown"
+    ],
+    "archetypesUsed": [
+      "human",
+      "robot"
+    ],
+    "title": "Stealing The 99 Percent Tax Back From The Mayor"
   }
 ]
